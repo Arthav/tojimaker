@@ -26,7 +26,7 @@ import { Session, Ready } from './Session'
 import { ProgramSheet, WalkEditor, Summary } from './Program'
 import { MovementLibrary } from './Guide'
 import { LevelSheet } from './Level'
-import { Onboarding, needsSetup } from './Onboarding'
+import { Onboarding, setupMode } from './Onboarding'
 import { MealLog, Nutrition, WaterLog, WeightLog } from './Journal'
 import Progress, { Streak } from './Progress'
 import { Alerts, Hold, Safety, Settings } from './Settings'
@@ -46,7 +46,11 @@ function App() {
   const [data, setData] = useState(initial.data)
   const [blocked, setBlocked] = useState(initial.error)
   const [error, setError] = useState(false)
-  const [sheet, setSheet] = useState<Sheet>(null)
+  const setup = blocked ? null : setupMode(data)
+  // Only prompt at launch so closing the form lets the user explore until the next visit.
+  const [sheet, setSheet] = useState<Sheet>(() =>
+    setup === 'profile' ? { kind: 'profile', automatic: true } : null,
+  )
   function open(next: Sheet) {
     pendingFeedback(next ? 'open' : 'close')
     setSheet(next)
@@ -61,7 +65,7 @@ function App() {
   )
   const look = equipped(xp.rank, data.outfit)
   const guided = sheet?.kind === 'setup' && !data.active && !data.hold
-  const onboarding = guided || (!blocked && needsSetup(data))
+  const onboarding = guided || setup === 'intro'
   const stamp = today + '-' + data.history.length + '-' + profile.configured
   function update(patch: Partial<Data>) {
     setData((d) => ({ ...d, ...patch }))
@@ -105,7 +109,12 @@ function App() {
       setBlocked(stored.error)
       if (!stored.error) {
         setData(stored.data)
-        if (!stored.data.active) setSheet((s) => (s?.kind === 'session' ? null : s))
+        setSheet((s) => {
+          if (s?.kind === 'session' && !stored.data.active) return null
+          // Completing setup in another tab makes the launch prompt obsolete.
+          if (s?.kind === 'profile' && s.automatic && setupMode(stored.data) !== 'profile') return null
+          return s
+        })
       }
     }
     const timer = setInterval(date, 30000)

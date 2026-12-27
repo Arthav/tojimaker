@@ -9,7 +9,7 @@ const snapshot = (p: Page): Promise<Data> =>
   p.evaluate((k) => JSON.parse(localStorage.getItem(k)!), storageKey)
 async function configure(p: Page, firstVisit = true) {
   await p.goto('/')
-  if (firstVisit) await click(p, 'Explore first')
+  await click(p, firstVisit ? 'Explore first' : 'Close')
   await click(p, 'Start workout')
   await click(p, 'Continue')
   await click(p, '15 min')

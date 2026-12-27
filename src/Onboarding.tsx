@@ -20,10 +20,9 @@ import { ability, WeightField, usePlanDraft } from './Profile'
 import { SoundButton } from './sound'
 import { Choices, useApp } from './ui'
 
-export function needsSetup(data: Data) {
-  return (
-    !data.profile.configured && !data.skippedIntro && !data.active && !data.hold && !data.history.length
-  )
+export function setupMode(data: Data) {
+  if (data.profile.configured || data.active || data.hold) return null
+  return data.skippedIntro || data.history.length ? 'profile' : 'intro'
 }
 
 const steps = ['Build', 'Ability', 'Schedule', 'Plan']

@@ -10,6 +10,7 @@ import {
   Plus,
   Scale,
   SlidersHorizontal,
+  UserRoundPen,
 } from 'lucide-react'
 import { banner, buildKeys, builds, workoutName, workouts, type Workout } from './catalog'
 import { character } from './experience'
@@ -22,6 +23,31 @@ import { Week } from './Workouts'
 import { ProgramCard } from './Program'
 import { LearnButton } from './Guide'
 import { LevelStrip } from './Level'
+
+function Personalize() {
+  const {
+    data: { profile },
+    open,
+  } = useApp()
+  const days = profile.days.length
+  return (
+    <button
+      className={profile.configured ? 'personalize' : 'personalize pending'}
+      onClick={() => open({ kind: 'profile' })}
+    >
+      <UserRoundPen size={22} />
+      <span className="grow">
+        <strong>Personalize myself</strong>
+        <small>
+          {profile.configured
+            ? `${profile.level} · ${days} ${days === 1 ? 'day' : 'days'} a week`
+            : 'Set up your profile before training.'}
+        </small>
+      </span>
+      <ChevronRight size={18} />
+    </button>
+  )
+}
 
 function Hero({ items }: { items: Workout[] }) {
   const {
@@ -133,7 +159,7 @@ function Hero({ items }: { items: Workout[] }) {
 function Targets() {
   const {
     look,
-    data: { profile, active },
+    data: { profile, active, hold },
     update,
     open,
     today,
@@ -143,10 +169,14 @@ function Targets() {
     <section>
       <Heading
         action={
-          <button className="link" onClick={() => open({ kind: 'profile' })}>
-            <SlidersHorizontal size={16} />
-            Personalize
-          </button>
+          !profile.configured &&
+          !active &&
+          !hold && (
+            <button className="link" onClick={() => open({ kind: 'setup' })}>
+              <SlidersHorizontal size={16} />
+              Set up my plan
+            </button>
+          )
         }
       >
         Target build
@@ -251,31 +281,17 @@ function CheckIn() {
   )
 }
 export default function Home() {
-  const { data, today, update } = useApp()
+  const { data, today } = useApp()
   const complete = data.history.find((log) => log.day === today && log.complete)
   const first = complete?.plan.id ?? scheduledFor(data, today)
   const items = Array.from(new Set<Workout>([first, 'ignition', 'rush', 'forge'])).slice(0, 3)
   return (
     <>
-      <LevelStrip />
+      <div className="home-overview">
+        <Personalize />
+        <LevelStrip />
+      </div>
       <Hero key={items.join('-') + data.profile.build} items={items} />
-      {!data.profile.configured &&
-        data.skippedIntro &&
-        !data.active &&
-        !data.hold &&
-        !data.history.length && (
-          <button
-            className="setup-return"
-            onClick={() => {
-              update({ skippedIntro: undefined })
-              window.scrollTo(0, 0)
-            }}
-          >
-            <SlidersHorizontal size={18} />
-            Set up my plan
-            <ChevronRight size={18} />
-          </button>
-        )}
       <div className="dashboard">
         <Targets />
         <LearnButton />

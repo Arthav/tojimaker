@@ -2,24 +2,53 @@
 .level-strip,
 .xp-reward,
 .quest,
-.setup-return {
+.personalize {
   width: 100%;
   display: flex;
   align-items: center;
   text-align: left;
   color: #fff;
 }
+.home-overview {
+  display: grid;
+  grid-template-columns: minmax(324px, 1fr) minmax(0, 2fr);
+  gap: 14px;
+  margin-bottom: -14px;
+}
+.personalize,
 .level-strip {
-  background:
-    linear-gradient(100deg, color-mix(in srgb, var(--rank-color) 11%, transparent), transparent 44%),
-    #17171b;
+  background: #17171b;
   border: 1px solid #303036;
   border-radius: 14px;
+}
+.personalize {
+  gap: 14px;
+  padding: 10px 18px;
+  line-height: 1.3;
+}
+.personalize > svg:first-child {
+  color: #ff8073;
+}
+.personalize.pending {
+  background: #25191c;
+  border-color: #6c3432;
+}
+.personalize.pending small {
+  color: #ffc1b9;
+}
+@media (hover: hover) {
+  .personalize:hover {
+    border-color: #ff8073;
+  }
+}
+.level-strip {
+  background-image: linear-gradient(
+    100deg,
+    color-mix(in srgb, var(--rank-color) 11%, transparent),
+    transparent 44%
+  );
   gap: 16px;
   padding: 12px 21px 12px 14px;
-}
-main > .level-strip {
-  margin-bottom: -14px;
 }
 section > .level-strip {
   margin-bottom: 19px;
@@ -113,19 +142,6 @@ section > .level-strip {
   margin-left: 10px;
   border-left: 1px solid #38383e;
   padding: 8px 0 8px 21px;
-}
-.setup-return {
-  font-size: 14px;
-  font-weight: 800;
-  gap: 10px;
-  min-height: 45px;
-  justify-content: center;
-  background: #221a1e;
-  border-radius: 9px;
-  margin-top: -12px;
-}
-.setup-return svg {
-  color: #ff897d;
 }
 .xp-status,
 .xp-reward {
@@ -268,12 +284,20 @@ section > .level-strip {
   }
 }
 @media (max-width: 820px) {
-  .level-strip {
+  .level-strip,
+  .personalize {
     padding: 10px 12px;
     gap: 11px;
   }
-  main > .level-strip {
+  .home-overview {
+    gap: 10px;
     margin-bottom: -10px;
+  }
+  .personalize {
+    font-size: 14px;
+  }
+  .personalize small {
+    font-size: 12px;
   }
   .level-strip .crest {
     width: 54px;
@@ -337,6 +361,11 @@ section > .level-strip {
   .quest {
     padding: 13px 12px;
     gap: 9px;
+  }
+}
+@media (max-width: 740px) {
+  .home-overview {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 368px) {

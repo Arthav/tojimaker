@@ -119,6 +119,8 @@ test('meal and water corrections and dated weight history persist offline', asyn
   await page.reload()
   await context.setOffline(true)
   await page.reload()
+  await expect(page.getByRole('dialog')).toHaveAccessibleName('Personalize your plan')
+  await click(page, 'Close')
   await page.locator('.check-row.meal').click()
   await page.getByLabel('Meal or food').fill('Rice bowl')
   await page.getByLabel('Calories (kcal)').fill('420')
@@ -153,6 +155,7 @@ test('meal and water corrections and dated weight history persist offline', asyn
     await click(page, 'Save weight')
   }
   await page.reload()
+  await click(page, 'Close')
   await expect(page.locator('.delta')).toContainText('-0.3 kg')
   await expect(page.locator('.chart')).toBeVisible()
   await nav(page, 'Home')
@@ -197,6 +200,7 @@ test('responsive layouts and simulated system insets keep navigation and workout
   for (const [width, height, inset] of [
     [320, 568, 34],
     [360, 600, 48],
+    [375, 620, 48],
     [390, 844, 34],
     [430, 932, 12],
     [620, 760, 12],
@@ -210,6 +214,18 @@ test('responsive layouts and simulated system insets keep navigation and workout
     for (const screen of ['Home', 'Workouts', 'Skills', 'Progress', 'Nutrition']) {
       await nav(page, screen)
       await expect(page.locator('nav [aria-current]')).toHaveText(screen)
+      if (screen === 'Home') {
+        const personalize = page.getByRole('button', { name: /^Personalize myself/ })
+        await expect(personalize).toBeInViewport({ ratio: 1 })
+        const box = await personalize.boundingBox()
+        const workout = await page.locator('.hero').boundingBox()
+        expect(box!.y + box!.height).toBeLessThanOrEqual(workout!.y)
+        if (width <= 820) {
+          const start = await btn(page, 'Start workout').boundingBox()
+          const navBar = await page.locator('nav').boundingBox()
+          expect(start!.y + start!.height).toBeLessThanOrEqual(navBar!.y - 12)
+        }
+      }
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth > window.innerWidth,
       )

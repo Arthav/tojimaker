@@ -23,7 +23,7 @@ export type Sheet =
   | { kind: 'skill'; move: Skill }
   | { kind: 'evolution'; fromLevel?: boolean }
   | { kind: 'records'; series?: string }
-  | { kind: 'profile'; start?: Workout; reviewing?: boolean }
+  | { kind: 'profile'; start?: Workout; reviewing?: boolean; automatic?: boolean }
   | { kind: 'workout'; id: Workout }
   | { kind: 'ready'; id: Workout; restDay?: boolean }
   | { kind: 'summary'; day?: string }

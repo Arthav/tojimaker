@@ -1,6 +1,8 @@
 # TojiMaker
 
-A mobile-first fitness web app for adults. The first visit asks about training goals, current ability, equipment, movement limits and preferred schedule. Review the first workout before saving. Choose **Explore first** to defer setup or **Import backup** to move existing progress. Returning users can open **Profile & data → Guided setup** between sessions.
+A mobile-first fitness web app for adults. The first visit asks about training goals, current ability, equipment, movement limits and preferred schedule. Review the first workout before saving. Choose **Explore first** to defer setup or **Import backup** to move existing progress.
+
+If you choose **Explore first**, the profile form opens automatically each time you reopen the app until you save. You can dismiss it to browse and return to **Personalize myself** at the top of Home. Starting a new workout still requires a saved profile. After saving, the shortcut shows your ability and training days per week. You can also open **Profile & data → Guided setup** between sessions.
 
 [Phone preview](docs/phone.png) · [Desktop preview](docs/desktop.png) · [Workout library](docs/library.png)
 
@@ -39,7 +41,7 @@ Localhost, previews and the public site each have separate browser storage. Open
 - The initial routine uses the selected build, current ability, upper and lower movement limits, equipment and standing-only or no-squat preferences. Pick 1–6 training days and 15–30 minutes. Days off offer an optional recovery routine.
 - Choose **Exercise guide** to search all 40 demonstrations or open a workout and tap a movement. Each silent clip has replay, scrubbing, half speed, written instructions and a form check. Reduced motion waits for a tap to play.
 - Review equipment, movement limits and safety before starting. Choose the planned session, a lighter session or a rest day. A five-second countdown leads into three warm-up movements, a circuit of five moves and a cooldown. Each work and rest pair lasts one minute. Rest shows the next move. Practice and swaps pause the timer. Switching away also pauses it. Reopen an unfinished session from Home.
-- Completion requires the full timed main exercises. Skipping rest is fine. Partials preserve notes and active time without earning a streak. Reps and resistance are optional. A flagged movement is substituted in future plans until restored in **Personalize**. Reporting pain holds the plan for review.
+- Completion requires the full timed main exercises. Skipping rest is fine. Partials preserve notes and active time without earning a streak. Reps and resistance are optional. A flagged movement is substituted in future plans until restored in **Personalize myself**. Reporting pain holds the plan for review.
 - Choose a 4-, 8- or 12-week program. Each completed training day counts once. Rest and missed days never advance the phase. Comfortable progress can add five seconds of work per minute within limits. Partial, lighter, swapped and recovery sessions never raise the pace. Set an optional walking goal and review the weekly totals in **Progress**.
 - Weight entries support kg and lb. The chart, goal distance and weekly averages use actual entries. Weight does not determine fitness. The food diary uses manually entered calories and optional protein. Water is tracked in ml. The app does not prescribe calorie deficits or target weights.
 
