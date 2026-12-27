@@ -240,7 +240,15 @@ export function Details({ id }: { id: Workout }) {
       <div className="sheet-foot">
         <button className="primary" onClick={() => start(id)}>
           <Play size={18} fill="currentColor" />
-          {data.active ? 'Resume active workout' : data.hold ? 'Review plan' : 'Start workout'}
+          {data.active?.feedback
+            ? 'Give feedback'
+            : data.active
+              ? 'Resume active workout'
+              : data.hold
+                ? 'Review plan'
+                : data.profile.configured
+                  ? 'Start workout'
+                  : 'Set up & start'}
         </button>
       </div>
     </SheetFrame>

@@ -27,6 +27,7 @@ import { ProgramSheet, WalkEditor, Summary } from './Program'
 import { MovementLibrary } from './Guide'
 import { LevelSheet } from './Level'
 import { Onboarding, setupMode } from './Onboarding'
+import { clearSetupDraft, readSetupDraft } from './setupDraft'
 import { MealLog, Nutrition, WaterLog, WeightLog } from './Journal'
 import Progress, { Streak } from './Progress'
 import { Alerts, Hold, Safety, Settings } from './Settings'
@@ -48,9 +49,10 @@ function App() {
   const [error, setError] = useState(false)
   const setup = blocked ? null : setupMode(data)
   // Only prompt at launch so closing the form lets the user explore until the next visit.
-  const [sheet, setSheet] = useState<Sheet>(() =>
-    setup === 'profile' ? { kind: 'profile', automatic: true } : null,
-  )
+  const [sheet, setSheet] = useState<Sheet>(() => {
+    if (!blocked && !data.active && !data.hold && readSetupDraft()?.guided) return { kind: 'setup' }
+    return setup === 'profile' ? { kind: 'profile', automatic: true } : null
+  })
   function open(next: Sheet) {
     pendingFeedback(next ? 'open' : 'close')
     setSheet(next)
@@ -261,6 +263,7 @@ function App() {
           replace={(d) => {
             // Only switch the current view once the replacement has been saved.
             if (!saveData(d)) return false
+            clearSetupDraft()
             setData(d)
             setBlocked(false)
             return true

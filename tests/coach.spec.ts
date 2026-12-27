@@ -1,3 +1,4 @@
+import { continueThrough, toSessionLength } from './setup'
 import { expect, test, type Page } from '@playwright/test'
 import { moves } from '../src/catalog'
 import { weekNames, weekday } from '../src/dates'
@@ -10,8 +11,9 @@ const snapshot = (p: Page): Promise<Data> =>
 async function configure(p: Page, firstVisit = true) {
   await p.goto('/')
   await click(p, firstVisit ? 'Explore first' : 'Close')
-  await click(p, 'Start workout')
-  await click(p, 'Continue')
+  await click(p, 'Set up & start')
+  await click(p, 'All plan settings')
+  await continueThrough(p, 'Target build', ...toSessionLength)
   await click(p, '15 min')
 }
 
@@ -83,7 +85,9 @@ test('a changed schedule requires consent to replace 30 minutes with optional re
   await configure(page)
   const day = (await snapshot(page)).profile.anchor
   await click(page, '30 min')
+  await continueThrough(page, 'Session length')
   await click(page, weekNames[weekday(day)])
+  await continueThrough(page, 'Training days')
   await click(page, 'Review session')
   await expect(page.getByRole('dialog')).toHaveAccessibleName('Today is a rest day')
   await expect(button(page, 'Start 15 min recovery')).toBeVisible()
@@ -104,6 +108,7 @@ test('tapping through every stage earns no streak, interval boost or completion 
   page,
 }) => {
   await configure(page)
+  await continueThrough(page, 'Session length', 'Training days')
   await click(page, 'Review session')
   await click(page, 'Start session')
   await click(page, 'Pause')
@@ -148,6 +153,7 @@ test('prep, pause to practice, rest preview, swaps and opt-in transition cues', 
   })
   await page.clock.install()
   await configure(page)
+  await continueThrough(page, 'Session length', 'Training days')
   await click(page, 'Review session')
   await expect(page.locator('.practice-list button')).toHaveCount(9)
   await page.locator('.practice-list button').first().click()
@@ -201,6 +207,7 @@ test('walks, lighter intervals, program length and movement feedback survive rel
   await page.getByLabel('Total walking minutes for this date').fill('13')
   await click(page, 'Save walking')
   await configure(page, false)
+  await continueThrough(page, 'Session length', 'Training days')
   await click(page, '8 weeks')
   await click(page, 'Review session')
   await click(page, 'Lighter')
@@ -245,8 +252,9 @@ test('the full 25 minute beginner session keeps its summary after another partia
   await page.clock.install()
   await page.goto('/')
   await click(page, 'Explore first')
-  await click(page, 'Start workout')
-  await click(page, 'Continue')
+  await click(page, 'Set up & start')
+  await continueThrough(page, ...toSessionLength)
+  await click(page, '25 min')
   await click(page, 'Review session')
   await click(page, 'Start session')
   await page.clock.runFor(1505300)

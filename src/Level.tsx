@@ -108,9 +108,11 @@ export function LevelSheet() {
                   <small>
                     {trainingDone
                       ? 'XP earned for today'
-                      : rest
-                        ? 'Optional recovery'
-                        : 'Finish a guided session'}
+                      : !data.profile.configured && !data.active
+                        ? 'Set up & start'
+                        : rest
+                          ? 'Optional recovery'
+                          : 'Finish a guided session'}
                   </small>
                 </span>
                 <b>+{rewards.session} XP</b>

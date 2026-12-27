@@ -5,6 +5,7 @@ import { localDay, weekday } from './dates'
 export const storageKey = 'tojimaker.v1'
 export const units = ['kg', 'lb'] as const
 export const levels = ['Beginner', 'Intermediate', 'Advanced'] as const
+export const suggestedMinutes = { Beginner: 15, Intermediate: 20, Advanced: 25 } as const
 export const ratings = {
   easy: 'Too easy',
   right: 'Just right',
@@ -45,6 +46,27 @@ const profile = z.object({
   started: day.optional(),
   easier: z.array(move).max(Object.keys(moves).length).optional(),
 })
+// Only persist non-measurement setup controls. A draft can have an unfinished week.
+export const setupChoices = profile
+  .pick({
+    build: true,
+    style: true,
+    level: true,
+    minutes: true,
+    standing: true,
+    gentle: true,
+    upper: true,
+    lower: true,
+    dumbbells: true,
+    unit: true,
+    weeks: true,
+  })
+  .extend({
+    days: z
+      .array(z.int().min(0).max(6))
+      .max(7)
+      .refine((days) => new Set(days).size === days.length),
+  })
 const adjustment = z.int().min(-2).max(2)
 const workout = enumKeys(workouts)
 const plan = z.object({
@@ -145,7 +167,7 @@ export function fresh(today = localDay()): Data {
       build: 'athletic',
       style: 0,
       level: 'Beginner',
-      minutes: 25,
+      minutes: suggestedMinutes.Beginner,
       standing: false,
       dumbbells: false,
       unit: 'kg',

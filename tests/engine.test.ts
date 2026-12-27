@@ -34,6 +34,8 @@ import {
 
 const day = '2026-12-27'
 const seed = fresh(day)
+// Exercise all three rounds in the 25-minute timer and completion fixtures.
+seed.profile.minutes = 25
 const profile = seed.profile
 const plan = makePlan('ignition', profile, 0)
 const state = begin(plan)

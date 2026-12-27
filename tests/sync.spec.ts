@@ -1,3 +1,4 @@
+import { continueThrough, toProgramLength, toSessionLength } from './setup'
 import { test, expect } from '@playwright/test'
 import { fresh, storageKey } from '../src/model'
 import { advance, begin, finish, makePlan, sequence } from '../src/engine'
@@ -18,6 +19,8 @@ test('changes made in another tab are visible before any later writes', async ({
   await expect(other.locator('.check-row.weight')).toContainText('72.5')
   await other.reload()
   await expect(other.getByRole('dialog')).toHaveAccessibleName('Personalize your plan')
+  await continueThrough(other, ...toProgramLength)
+  await other.getByRole('button', { name: 'Track weight' }).click()
   await expect(other.getByLabel('Today’s weight', { exact: true })).toHaveValue('72.5')
   await other.getByRole('button', { name: 'Close' }).click()
   await expect(other.locator('.check-row.water')).toContainText('250 ml')
@@ -30,8 +33,9 @@ test('saving a profile dismisses the automatic prompt in another tab', async ({ 
   await other.goto('/')
   await expect(other.getByRole('dialog', { name: 'Personalize your plan' })).toBeVisible()
   await page.getByRole('button', { name: /^Personalize myself/ }).click()
-  await page.getByRole('button', { name: 'Intermediate' }).click()
-  await page.getByRole('button', { name: 'Continue' }).click()
+  await continueThrough(page, 'Target build')
+  await page.getByRole('button', { name: /^Intermediate/ }).click()
+  await continueThrough(page, ...toSessionLength, 'Session length', 'Training days')
   await page.getByRole('button', { name: 'Save plan' }).click()
   await expect(other.getByRole('dialog')).toHaveCount(0)
   await expect(other.getByRole('button', { name: /^Personalize myself/ })).toContainText('Intermediate')
@@ -79,7 +83,7 @@ test('move a full v1 backup to a new site without changing the original', async 
   url.port = String(Number(url.port) + 1)
   await target.goto(url.toString())
   await target.getByRole('button', { name: 'Explore first' }).click()
-  await expect(target.getByRole('button', { name: 'Start workout' })).toBeVisible()
+  await expect(target.getByRole('button', { name: 'Set up & start' })).toBeVisible()
   await target.getByRole('button', { name: 'Profile and settings' }).click()
   await target.locator('input[type=file]').setInputFiles(path)
   await target.getByRole('button', { name: 'Restore backup' }).click()

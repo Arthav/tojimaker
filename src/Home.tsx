@@ -121,9 +121,11 @@ function Hero({ items }: { items: Workout[] }) {
                   ? 'Review plan'
                   : completed && !index
                     ? 'View summary'
-                    : id === 'flow'
-                      ? 'Optional recovery'
-                      : 'Start workout'}
+                    : !profile.configured
+                      ? 'Set up & start'
+                      : id === 'flow'
+                        ? 'Optional recovery'
+                        : 'Start workout'}
           </button>
           <button className="secondary" onClick={() => open({ kind: 'workout', id })}>
             View details

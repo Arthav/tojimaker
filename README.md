@@ -1,8 +1,8 @@
 # TojiMaker
 
-A mobile-first fitness web app for adults. The first visit asks about training goals, current ability, equipment, movement limits and preferred schedule. Review the first workout before saving. Choose **Explore first** to defer setup or **Import backup** to move existing progress.
+A mobile-first fitness web app for adults. First-time setup asks seven questions, one at a time, then previews your first workout. Use **Back** to change an answer. For more detail, choose **Adjust individual movements** on the movement screen or **Track weight** on the program length screen. Both are optional. Unsaved weight entries clear on refresh.
 
-If you choose **Explore first**, the profile form opens automatically each time you reopen the app until you save. You can dismiss it to browse and return to **Personalize myself** at the top of Home. Starting a new workout still requires a saved profile. After saving, the shortcut shows your ability and training days per week. You can also open **Profile & data → Guided setup** between sessions.
+Choose **Import backup** to move existing progress or **Explore first** to browse. Until you save a plan, setup reopens when you return. You can dismiss it and use **Personalize myself** at the top of Home later. **Set up & start** asks four questions before you review your session. Choose **All plan settings** there for the full setup. After saving, use **Personalize myself** to edit your plan or **Profile & data → Guided setup** to repeat the questions between sessions.
 
 [Phone preview](docs/phone.png) · [Desktop preview](docs/desktop.png) · [Workout library](docs/library.png)
 
@@ -119,6 +119,7 @@ The new form cues draw on the [ACE pull-up guide](https://www.acefitness.org/res
 | [src/engine.ts](src/engine.ts) | Plan selection, timekeeping, adaptation and journal calculations |
 | [src/model.ts](src/model.ts) | Local data, versioning and import validation |
 | [src/Profile.tsx](src/Profile.tsx) | Body and training preferences |
+| [src/SetupQuestion.tsx](src/SetupQuestion.tsx), [src/setupDraft.ts](src/setupDraft.ts) | Shared setup questions, progress, navigation and draft storage |
 | [src/Onboarding.tsx](src/Onboarding.tsx), [src/journey.css](src/journey.css) | First-open questions and personalized preview |
 | [src/experience.ts](src/experience.ts), [src/Level.tsx](src/Level.tsx), [src/level.css](src/level.css) | Experience calculation, quest status, rank and level rewards |
 | [src/progression.ts](src/progression.ts), [src/Skills.tsx](src/Skills.tsx), [src/Records.tsx](src/Records.tsx), [src/skills.css](src/skills.css) | Milestones, rank portraits, practice logs and personal records |

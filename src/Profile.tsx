@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useLayoutEffect, useRef, useState, type FormEvent, type Ref } from 'react'
 import { ArrowRight, Check, Dumbbell, Play, SlidersHorizontal } from 'lucide-react'
 import { buildKeys, builds, moves, type Workout } from './catalog'
 import { weekNames } from './dates'
@@ -15,53 +15,17 @@ import {
 } from './model'
 import { Choices, SheetFrame, useApp } from './ui'
 import { character } from './experience'
-
-export function WeightField({
-  value,
-  unit,
-  change,
-  label,
-  required = false,
-}: {
-  value: string
-  unit: Unit
-  change: (v: string) => void
-  label: string
-  required?: boolean
-}) {
-  return (
-    <label className="field">
-      {label}
-      <span className="input-unit">
-        <input
-          type="number"
-          inputMode="decimal"
-          aria-label={label}
-          min={unit === 'kg' ? 10 : 23}
-          max={unit === 'kg' ? 900 : 1984}
-          step="0.1"
-          required={required}
-          placeholder="—"
-          value={value}
-          onChange={(e) => change(e.target.value)}
-        />
-        <span>{unit}</span>
-      </span>
-    </label>
-  )
-}
-export const ability = {
-  Beginner: 'Short walks or a few supported squats feel manageable.',
-  Intermediate: 'You can comfortably do a set of squats and knee push-ups.',
-  Advanced: 'You regularly train with lunges, full push-ups and planks.',
-}
+import { ability, headings, SetupProgress, SetupQuestion, WeightField } from './SetupQuestion'
+import { nextStep, type Question } from './setupDraft'
+export { ability, WeightField } from './SetupQuestion'
 
 // Setup and later edits use the same conversion, schedule and pace rules.
-export function usePlanDraft(suggestedMinutes?: Profile['minutes']) {
+export function usePlanDraft(suggestedMinutes?: Profile['minutes'], restored?: Partial<Profile>) {
   const { data, today } = useApp()
   const [p, setP] = useState<Profile>(() => ({
     ...data.profile,
     minutes: suggestedMinutes ?? data.profile.minutes,
+    ...restored,
   }))
   const [weight, setWeight] = useState(
     data.weights[today] ? String(formatWeight(data.weights[today], p.unit)) : '',
@@ -76,18 +40,18 @@ export function usePlanDraft(suggestedMinutes?: Profile['minutes']) {
     edit({ unit: v })
   }
 
-  const changed = data.profile.build !== p.build || data.profile.days.join() !== p.days.join()
-  const changedProgram =
-    !data.profile.configured ||
-    p.build !== data.profile.build ||
-    (p.weeks ?? 4) !== (data.profile.weeks ?? 4)
+  const daysChanged =
+    p.days.length !== data.profile.days.length || p.days.some((d) => !data.profile.days.includes(d))
+  const changed = data.profile.build !== p.build || daysChanged
+  // Switching training focus alone must not restart the current program.
+  const changedProgram = !data.profile.configured || (p.weeks ?? 4) !== (data.profile.weeks ?? 4)
   const profile = {
     ...p,
     started: changedProgram ? today : (data.profile.started ?? data.profile.anchor),
     weeks: p.weeks ?? 4,
     configured: true,
     goal: goal ? kg(+goal, p.unit) : null,
-    anchor: changed || !data.profile.configured ? today : p.anchor,
+    anchor: daysChanged || !data.profile.configured ? today : p.anchor,
   }
   const weights = weight ? { ...data.weights, [today]: kg(+weight, p.unit) } : data.weights
   const adjustment = data.hold ? -2 : p.level === data.profile.level ? data.adjustment : 0
@@ -95,9 +59,149 @@ export function usePlanDraft(suggestedMinutes?: Profile['minutes']) {
   return { p, edit, weight, setWeight, goal, setGoal, changeUnit, changed, profile, weights, adjustment }
 }
 
+type PlanDraft = ReturnType<typeof usePlanDraft>
+
+function ProfileBuild({ draft, title }: { draft: PlanDraft; title?: Ref<HTMLHeadingElement> }) {
+  const { look } = useApp()
+  const { p, edit } = draft
+  return (
+    <div className="stack">
+      <div className="line">
+        <h3 ref={title} tabIndex={-1}>
+          Target build
+        </h3>
+        <button type="button" className="link" onClick={() => edit({ style: p.style ? 0 : 1 })}>
+          Switch artwork
+        </button>
+      </div>
+      <div className="targets mini" role="group" aria-label="Target build">
+        {buildKeys.map((b) => (
+          <button
+            type="button"
+            className="target"
+            key={b}
+            aria-pressed={p.build === b}
+            onClick={() => edit({ build: b })}
+          >
+            <img alt="" src={character(b, p.style, look.letter)} />
+            {p.build === b && (
+              <span className="tick">
+                <Check size={15} strokeWidth={3} />
+              </span>
+            )}
+            <span className="target-text">
+              <span className="display">{builds[b].name}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+      <p>{builds[p.build].focus} · This sets your training focus. Results vary by person.</p>
+    </div>
+  )
+}
+
+function PlanSafety() {
+  return (
+    <p className="notice">
+      For adults. Stop if you feel pain or unwell. Check with a healthcare professional before training
+      if you have symptoms, health concerns, an injury or are pregnant or recently gave birth.
+    </p>
+  )
+}
+
+// A workout can start with the four essentials. Expanding the setup keeps
+// those answers and the selected workout, including rest-day confirmation.
+function SetupSheet({ draft, start, save }: { draft: PlanDraft; start?: Workout; save: () => void }) {
+  const { data } = useApp()
+  const [path, setPath] = useState<Question[]>([start ? 'ability' : 'build'])
+  const [timeChosen, chooseTime] = useState(false)
+  const title = useRef<HTMLHeadingElement>(null)
+  const step = path[path.length - 1]
+  const quick = !path.includes('build')
+  const following = nextStep(step)
+  const last = (quick && step === 'minutes') || following === 'review'
+  const validDays = draft.p.days.length > 0 && draft.p.days.length < 7
+  const next = (to: Question) => setPath([...path, to])
+
+  function back() {
+    // The short path has no day picker to repair an unfinished schedule.
+    if (step === 'build' && !validDays) draft.edit({ days: data.profile.days })
+    setPath(path.slice(0, -1))
+  }
+
+  useLayoutEffect(() => {
+    title.current?.focus({ preventScroll: true })
+    const dialog = title.current?.closest('dialog')
+    if (dialog) dialog.scrollTop = 0
+  }, [step])
+
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    if (last) save()
+    else next(following)
+  }
+
+  return (
+    <SheetFrame title="Personalize your plan" onBack={path.length > 1 ? back : undefined}>
+      <form className={'setup-sheet stage-' + step} onSubmit={submit}>
+        <div className="form-body" key={step}>
+          <SetupProgress step={step} quick={quick} />
+          {step === 'build' ? (
+            <ProfileBuild draft={draft} title={title} />
+          ) : (
+            <>
+              <h3 ref={title} tabIndex={-1}>
+                {headings[step].join(' ')}
+              </h3>
+              <div className="questions">
+                <SetupQuestion
+                  step={step}
+                  draft={draft}
+                  next={next}
+                  timeChosen={timeChosen}
+                  chooseTime={chooseTime}
+                />
+              </div>
+            </>
+          )}
+          {quick && (
+            <button type="button" className="link setup-extra" onClick={() => next('build')}>
+              All plan settings <ArrowRight size={16} />
+            </button>
+          )}
+          {last && <PlanSafety />}
+        </div>
+        <div className="sheet-foot">
+          <button
+            className="primary"
+            type="submit"
+            data-cue={last ? 'save' : 'page'}
+            disabled={(step === 'days' || last) && !validDays}
+          >
+            {!last ? (
+              <>
+                Continue <ArrowRight size={18} />
+              </>
+            ) : start ? (
+              <>
+                <Play size={17} fill="currentColor" /> Review session
+              </>
+            ) : (
+              <>
+                <Check size={19} /> Save plan
+              </>
+            )}
+          </button>
+        </div>
+      </form>
+    </SheetFrame>
+  )
+}
+
 export function ProfileEditor({ start, reviewing = false }: { start?: Workout; reviewing?: boolean }) {
-  const { data, today, update, open, toast, look } = useApp()
-  const [second, setSecond] = useState(false)
+  const { data, today, update, open, toast } = useApp()
+  const [mode, setMode] = useState<'profile' | 'preferences'>('profile')
+  const draft = usePlanDraft()
   const {
     p,
     edit,
@@ -110,13 +214,8 @@ export function ProfileEditor({ start, reviewing = false }: { start?: Workout; r
     profile,
     weights,
     adjustment,
-  } = usePlanDraft()
-  function save(e: FormEvent) {
-    e.preventDefault()
-    if (!second) {
-      setSecond(true)
-      return
-    }
+  } = draft
+  function applyPlan() {
     if (!p.days.length || p.days.length > 6) return
     const choice =
       start && changed && start === scheduled(data.profile, today) ? scheduled(profile, today) : start
@@ -128,45 +227,25 @@ export function ProfileEditor({ start, reviewing = false }: { start?: Workout; r
     open(null)
     toast(data.active ? 'Plan saved for your next session' : 'Training plan updated')
   }
+  // Leave the two-page editor available for changing an already saved plan.
+  if (!data.profile.configured && !data.active && !data.hold) {
+    return <SetupSheet draft={draft} start={start} save={applyPlan} />
+  }
+  function save(e: FormEvent) {
+    e.preventDefault()
+    if (mode === 'profile') setMode('preferences')
+    else applyPlan()
+  }
   return (
     <SheetFrame
-      key={String(second)}
-      onBack={second ? () => setSecond(false) : undefined}
-      title={second ? 'Training preferences' : 'Personalize your plan'}
+      key={mode}
+      onBack={mode === 'preferences' ? () => setMode('profile') : undefined}
+      title={mode === 'preferences' ? 'Training preferences' : 'Personalize your plan'}
     >
       <form onSubmit={save}>
-        {!second ? (
-          <div className="form-body">
-            <div className="stack">
-              <div className="line">
-                <h3>Target build</h3>
-                <button type="button" className="link" onClick={() => edit({ style: p.style ? 0 : 1 })}>
-                  Switch artwork
-                </button>
-              </div>
-              <div className="targets mini">
-                {buildKeys.map((b) => (
-                  <button
-                    type="button"
-                    className="target"
-                    key={b}
-                    aria-pressed={p.build === b}
-                    onClick={() => edit({ build: b })}
-                  >
-                    <img alt="" src={character(b, p.style, look.letter)} />
-                    {p.build === b && (
-                      <span className="tick">
-                        <Check size={15} strokeWidth={3} />
-                      </span>
-                    )}
-                    <span className="target-text">
-                      <span className="display">{builds[b].name}</span>
-                    </span>
-                  </button>
-                ))}
-              </div>
-              <p>{builds[p.build].focus} · This sets your training focus. Results vary by person.</p>
-            </div>
+        <div className="form-body">
+          {mode === 'profile' && <ProfileBuild draft={draft} />}
+          {mode === 'profile' && (
             <div className="stack">
               <h3>Current ability</h3>
               <Choices
@@ -219,6 +298,8 @@ export function ProfileEditor({ start, reviewing = false }: { start?: Workout; r
                 </div>
               )}
             </div>
+          )}
+          {mode === 'profile' && (
             <div className="stack">
               <div className="line">
                 <h3>
@@ -235,102 +316,102 @@ export function ProfileEditor({ start, reviewing = false }: { start?: Workout; r
                 intensity.
               </p>
             </div>
-          </div>
-        ) : (
-          <div className="form-body">
-            <div className="stack">
-              <h3>Time per session</h3>
-              <Choices
-                label="Session length"
-                items={lengths}
-                name={(m) => m + ' min'}
-                value={p.minutes}
-                change={(minutes) => edit({ minutes })}
-              />
-            </div>
-            <div className="stack">
-              <h3>Program length</h3>
-              <Choices
-                label="Program length"
-                items={programLengths}
-                value={p.weeks ?? 4}
-                name={(n) => n + ' weeks'}
-                change={(weeks) => edit({ weeks })}
-              />
-              <p>Start with 4 weeks. Missed days won’t advance the program.</p>
-            </div>
-            <div className="stack">
-              <h3>Training days</h3>
-              <div className="week-picker">
-                {weekNames.map((day, i) => (
-                  <button
-                    key={day}
-                    type="button"
-                    aria-label={day}
-                    aria-pressed={p.days.includes(i)}
-                    onClick={() =>
-                      edit({
-                        days: p.days.includes(i) ? p.days.filter((d) => d !== i) : [...p.days, i].sort(),
-                      })
-                    }
-                  >
-                    {day.slice(0, 2)}
-                  </button>
-                ))}
+          )}
+          {mode === 'preferences' && (
+            <>
+              <div className="stack">
+                <h3>Movement preferences</h3>
+                <label className="switch">
+                  <input
+                    type="checkbox"
+                    checked={p.standing}
+                    onChange={(e) => edit({ standing: e.target.checked })}
+                  />
+                  Standing exercises only
+                </label>
+                <label className="switch">
+                  <input
+                    type="checkbox"
+                    checked={p.gentle}
+                    onChange={(e) => edit({ gentle: e.target.checked })}
+                  />
+                  Avoid squats and lunges
+                </label>
               </div>
-              {p.days.length === 0 || p.days.length > 6 ? (
-                <p className="error">Pick 1–6 days and leave time for recovery.</p>
-              ) : (
-                <p>
-                  {p.days.length} training {p.days.length === 1 ? 'day' : 'days'} each week. Leave rest
-                  days between strength sessions.
-                </p>
-              )}
-            </div>
-            <div className="stack">
-              <h3>Equipment</h3>
-              <Choices
-                label="Available equipment"
-                items={['Bodyweight', 'Dumbbells']}
-                value={p.dumbbells ? 'Dumbbells' : 'Bodyweight'}
-                change={(v) => edit({ dumbbells: v === 'Dumbbells' })}
-              />
-              <p>Some exercises use a wall or a sturdy chair. Choose light weights you can control.</p>
-            </div>
-            <div className="stack">
-              <h3>Movement preferences</h3>
-              <label className="switch">
-                <input
-                  type="checkbox"
-                  checked={p.standing}
-                  onChange={(e) => edit({ standing: e.target.checked })}
+
+              <div className="stack">
+                <h3>Equipment</h3>
+                <Choices
+                  label="Available equipment"
+                  items={['Bodyweight', 'Dumbbells']}
+                  value={p.dumbbells ? 'Dumbbells' : 'Bodyweight'}
+                  change={(v) => edit({ dumbbells: v === 'Dumbbells' })}
                 />
-                Standing exercises only
-              </label>
-              <label className="switch">
-                <input
-                  type="checkbox"
-                  checked={p.gentle}
-                  onChange={(e) => edit({ gentle: e.target.checked })}
+                <p>Some exercises use a wall or a sturdy chair. Choose light weights you can control.</p>
+              </div>
+              <div className="stack">
+                <h3>Time per session</h3>
+                <Choices
+                  label="Session length"
+                  items={lengths}
+                  name={(m) => m + ' min'}
+                  value={p.minutes}
+                  change={(minutes) => edit({ minutes })}
                 />
-                Avoid squats and lunges
-              </label>
-            </div>
-            <p className="notice">
-              For adults. Stop if you feel pain or unwell. Check with a healthcare professional before
-              training if you have symptoms, health concerns, an injury or are pregnant or recently gave
-              birth.
-            </p>
-          </div>
-        )}
+              </div>
+              <div className="stack">
+                <h3>Program length</h3>
+                <Choices
+                  label="Program length"
+                  items={programLengths}
+                  value={p.weeks ?? 4}
+                  name={(n) => n + ' weeks'}
+                  change={(weeks) => edit({ weeks })}
+                />
+                <p>Start with 4 weeks. Missed days won’t advance the program.</p>
+              </div>
+              <div className="stack">
+                <h3>Training days</h3>
+                <div className="week-picker">
+                  {weekNames.map((day, i) => (
+                    <button
+                      key={day}
+                      type="button"
+                      aria-label={day}
+                      aria-pressed={p.days.includes(i)}
+                      onClick={() =>
+                        edit({
+                          days: p.days.includes(i)
+                            ? p.days.filter((d) => d !== i)
+                            : [...p.days, i].sort(),
+                        })
+                      }
+                    >
+                      {day.slice(0, 2)}
+                    </button>
+                  ))}
+                </div>
+                {p.days.length === 0 || p.days.length > 6 ? (
+                  <p className="error">Pick 1–6 days and leave time for recovery.</p>
+                ) : (
+                  <p>
+                    {p.days.length} training {p.days.length === 1 ? 'day' : 'days'} each week. Leave rest
+                    days between strength sessions.
+                  </p>
+                )}
+              </div>
+              <PlanSafety />
+            </>
+          )}
+        </div>
         <div className="sheet-foot">
           <button
             className="primary"
             type="submit"
-            data-cue={!second ? 'page' : 'save'}
-            disabled={second && (!p.days.length || p.days.length > 6)}
+            data-cue={mode === 'profile' ? 'page' : 'save'}
+            disabled={mode !== 'profile' && (!p.days.length || p.days.length > 6)}
           >
-            {!second ? (
+            {mode === 'profile' ? (
               <>
                 Continue
                 <ArrowRight size={18} />
