@@ -1,0 +1,257 @@
+import { useRef, useState } from 'react'
+import { ChevronRight, Download, ExternalLink, HeartPulse, Trash2, Upload } from 'lucide-react'
+import { workoutName } from './catalog'
+import { adaptation, makePlan, minutes, recoveryMessage, scheduled } from './engine'
+import { fresh, schema, type Data } from './model'
+import { AdjustPlanButton, ProfileSummary } from './Profile'
+import { SheetFrame, useApp } from './ui'
+
+export function Settings({ replace }: { replace: (data: Data) => boolean }) {
+  const { data, open, toast, today } = useApp()
+  const [pending, setPending] = useState<Data | 'erase' | null>(null)
+  const [error, setError] = useState('')
+  const file = useRef<HTMLInputElement>(null)
+  function download() {
+    const a = document.createElement('a')
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }))
+    a.href = url
+    a.download = 'TojiMaker-' + today + '.json'
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 10000)
+  }
+  async function read(input: File) {
+    setError('')
+    try {
+      if (input.size > 5_000_000) throw new Error()
+      setPending(schema.parse(JSON.parse(await input.text())))
+    } catch {
+      setError('Choose a valid TojiMaker JSON backup up to 5 MB.')
+    }
+  }
+  return (
+    <SheetFrame title="Profile & data">
+      <div className="form-body">
+        {pending ? (
+          <>
+            <h3>{pending === 'erase' ? 'Delete all local data?' : 'Replace your local data?'}</h3>
+            {pending !== 'erase' && (
+              <p>
+                {pending.history.length} sessions · {pending.meals.length} meals ·{' '}
+                {Object.keys(pending.weights).length} weigh-ins · {Object.keys(pending.water).length}{' '}
+                days of water logs · {pending.saved.length} saved workouts
+                {pending.active && ' · 1 unfinished workout'}
+              </p>
+            )}
+            <p>
+              Your current plan, active session and history on this browser will be{' '}
+              {pending === 'erase' ? 'deleted' : 'replaced'}. This cannot be undone.
+            </p>
+            {error && (
+              <p className="error" role="alert">
+                {error}
+              </p>
+            )}
+            <button
+              className="primary"
+              onClick={() => {
+                if (!replace(pending === 'erase' ? fresh() : pending)) {
+                  setError(
+                    'Couldn’t save changes. Your data is unchanged. Check browser storage and try again.',
+                  )
+                  return
+                }
+                open(null)
+                toast(pending === 'erase' ? 'Local data cleared' : 'Backup restored')
+              }}
+            >
+              {pending === 'erase' ? 'Delete all data' : 'Restore backup'}
+            </button>
+            <button
+              className="secondary"
+              onClick={() => {
+                setPending(null)
+                setError('')
+              }}
+            >
+              Cancel
+            </button>
+          </>
+        ) : (
+          <>
+            <ProfileSummary />
+            <div className="list">
+              <AdjustPlanButton />
+              <button className="option" onClick={() => open({ kind: 'safety' })}>
+                <HeartPulse />
+                Training safety
+              </button>
+            </div>
+            <div className="stack">
+              <h3>Local data</h3>
+              <p>
+                Saved only in this browser on this site. To switch sites or devices, export a backup here
+                and import it there. Keep the file private. It contains unencrypted health data.
+              </p>
+              <div className="list">
+                <button className="option" onClick={download}>
+                  <Download />
+                  Export backup
+                </button>
+                <button className="option" onClick={() => file.current?.click()}>
+                  <Upload />
+                  Import backup
+                </button>
+                <input
+                  ref={file}
+                  type="file"
+                  hidden
+                  accept=".json,application/json"
+                  onChange={(e) => {
+                    if (e.target.files?.[0]) void read(e.target.files[0])
+                    e.target.value = ''
+                  }}
+                />
+                <button
+                  className="option danger"
+                  onClick={() => {
+                    setError('')
+                    setPending('erase')
+                  }}
+                >
+                  <Trash2 />
+                  Delete data
+                </button>
+              </div>
+              {error && (
+                <p className="error" role="alert">
+                  {error}
+                </p>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+    </SheetFrame>
+  )
+}
+
+export function Safety() {
+  return (
+    <SheetFrame title="Training safety">
+      <div className="form-body">
+        <h3>General fitness for adults</h3>
+        <p>
+          Choose a level you can do comfortably. Warm up, use a clear space, and take extra rest whenever
+          you need it. Only use sturdy, non-slip supports.
+        </p>
+        <p>
+          {recoveryMessage} Consult a healthcare professional before starting if you’re pregnant,
+          recently gave birth or are unsure whether a routine is suitable.
+        </p>
+        <p>
+          These plans use your settings and feedback. They can’t diagnose conditions or predict a body
+          shape. A qualified clinician can help you decide whether a weight goal is appropriate.
+        </p>
+        <div className="list">
+          <a
+            className="option"
+            href="https://www.nhs.uk/live-well/exercise/how-to-warm-up-before-exercising/"
+            target="_blank"
+            rel="noreferrer"
+          >
+            NHS warm-up &amp; safety guide <ExternalLink />
+          </a>
+          <a
+            className="option"
+            href="https://www.cdc.gov/physical-activity-basics/guidelines/adults.html"
+            target="_blank"
+            rel="noreferrer"
+          >
+            CDC activity guidelines <ExternalLink />
+          </a>
+          <a
+            className="option"
+            href="https://www.cdc.gov/healthy-weight-growth/losing-weight/index.html"
+            target="_blank"
+            rel="noreferrer"
+          >
+            CDC healthy weight guide <ExternalLink />
+          </a>
+        </div>
+      </div>
+    </SheetFrame>
+  )
+}
+export function Hold() {
+  const { open } = useApp()
+  return (
+    <SheetFrame title="Training paused">
+      <div className="form-body">
+        <p>Your last session included pain or discomfort. {recoveryMessage}</p>
+        <p>Resume only when it’s safe. Your next training session uses easier intervals.</p>
+        <button className="primary" onClick={() => open(null)}>
+          Keep plan paused
+        </button>
+        <button className="link center" onClick={() => open({ kind: 'profile', reviewing: true })}>
+          I’m ready to review and resume
+        </button>
+      </div>
+    </SheetFrame>
+  )
+}
+export function Alerts() {
+  const { data, today, open, go } = useApp()
+  const id = data.active?.plan.id ?? scheduled(data.profile, today)
+  const done = data.history.some((log) => log.day === today && log.complete)
+  return (
+    <SheetFrame title="Training updates">
+      <div className="form-body">
+        <button
+          className="update"
+          onClick={() => {
+            if (data.hold) open({ kind: 'hold' })
+            else if (done && !data.active) go('Progress')
+            else open({ kind: 'workout', id })
+          }}
+        >
+          <div>
+            <h3>
+              {data.hold
+                ? 'Training on hold'
+                : data.active
+                  ? 'Finish your session'
+                  : done
+                    ? 'Workout completed'
+                    : id === 'flow'
+                      ? 'Recovery day'
+                      : 'Today’s workout'}
+            </h3>
+            <p>
+              {data.hold
+                ? recoveryMessage
+                : done && !data.active
+                  ? 'Review your workout in Progress.'
+                  : workoutName(id) +
+                    ' · ' +
+                    minutes(data.active?.plan ?? makePlan(id, data.profile, data.adjustment)) +
+                    ' min'}
+            </p>
+          </div>
+          <ChevronRight />
+        </button>
+        {!data.profile.configured && (
+          <button className="update" onClick={() => open({ kind: 'profile' })}>
+            <div>
+              <h3>Personalize your plan</h3>
+              <p>Set your current ability, schedule and equipment.</p>
+            </div>
+            <ChevronRight />
+          </button>
+        )}
+        {!!data.history.length && !data.hold && (
+          <p>{adaptation(data.profile, data.adjustment, 'right')}</p>
+        )}
+      </div>
+    </SheetFrame>
+  )
+}

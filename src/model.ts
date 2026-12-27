@@ -1,0 +1,170 @@
+import { z } from 'zod'
+import { moves, workouts, builds, type Move } from './catalog'
+import { localDay, weekday } from './dates'
+
+export const storageKey = 'tojimaker.v1'
+export const units = ['kg', 'lb'] as const
+export const levels = ['Beginner', 'Intermediate', 'Advanced'] as const
+export const ratings = {
+  easy: 'Too easy',
+  right: 'Just right',
+  hard: 'Too hard',
+  pain: 'Pain or discomfort',
+}
+export type Rating = keyof typeof ratings
+export const meals = ['Breakfast', 'Lunch', 'Dinner', 'Snack'] as const
+export const lengths = [15, 20, 25, 30] as const
+export type Unit = (typeof units)[number]
+
+const enumKeys = <T extends object>(o: T) =>
+  z.enum(Object.keys(o) as [Extract<keyof T, string>, ...Extract<keyof T, string>[]])
+const day = z.iso.date()
+const weight = z.number().min(1).max(1000)
+const profile = z.object({
+  configured: z.boolean(),
+  build: enumKeys(builds),
+  style: z.union([z.literal(0), z.literal(1)]),
+  level: z.enum(levels),
+  minutes: z.literal(lengths),
+  standing: z.boolean(),
+  gentle: z.boolean(),
+  upper: z.literal([0, 1, 2]).default(2),
+  lower: z.literal([0, 1, 2]).default(2),
+  dumbbells: z.boolean(),
+  unit: z.enum(units),
+  goal: weight.nullable(),
+  days: z
+    .array(z.int().min(0).max(6))
+    .min(1)
+    .max(6)
+    .refine((a) => new Set(a).size === a.length),
+  anchor: day,
+})
+const adjustment = z.int().min(-2).max(2)
+const workout = enumKeys(workouts)
+const plan = z.object({
+  id: workout,
+  work: z.int().min(10).max(50),
+  rounds: z.int().min(1).max(4),
+  exercises: z.array(enumKeys(moves)).length(5),
+  level: z.enum(levels),
+  build: enumKeys(builds),
+})
+const active = z
+  .object({
+    plan,
+    index: z.int().nonnegative(),
+    left: z.int().min(0).max(240),
+    elapsed: z.int().min(0).max(86400),
+    feedback: z.boolean(),
+    endedEarly: z.boolean(),
+  })
+  .refine((s) => s.index < s.plan.rounds * 10 + 4)
+const meal = z.object({
+  id: z.string().min(1).max(80),
+  day,
+  type: z.enum(meals),
+  name: z.string().trim().min(1).max(80),
+  kcal: z.int().min(0).max(30000),
+  protein: z.number().min(0).max(2000),
+})
+const entry = z.object({
+  day,
+  plan,
+  rating: enumKeys(ratings),
+  seconds: z.int().min(0).max(86400),
+  note: z.string().max(500),
+  complete: z.boolean(),
+  adjustment,
+})
+export const schema = z.object({
+  version: z.literal(1),
+  profile,
+  adjustment,
+  hold: z.boolean(),
+  weights: z.record(day, weight),
+  water: z.record(day, z.int().min(0).max(50000)),
+  meals: z.array(meal),
+  history: z.array(entry),
+  saved: z.array(workout),
+  active: active.nullable(),
+  read: z.string().max(100),
+})
+export type Profile = z.infer<typeof profile>
+export type Plan = z.infer<typeof plan>
+export type Active = z.infer<typeof active>
+export type Log = z.infer<typeof entry>
+export type Meal = z.infer<typeof meal>
+export type Data = z.infer<typeof schema>
+export type Update = (patch: Partial<Data>) => void
+export function fresh(today = localDay()): Data {
+  return {
+    version: 1,
+    profile: {
+      configured: false,
+      build: 'athletic',
+      style: 0,
+      level: 'Beginner',
+      minutes: 25,
+      standing: false,
+      dumbbells: false,
+      unit: 'kg',
+      goal: null,
+      gentle: false,
+      upper: 2,
+      lower: 2,
+      days: [0, 2, 4].map((n) => (weekday(today) + n) % 7),
+      anchor: today,
+    },
+    adjustment: 0,
+    hold: false,
+    weights: {},
+    water: {},
+    meals: [],
+    history: [],
+    saved: [],
+    active: null,
+    read: '',
+  }
+}
+export function readData(): { data: Data; error: boolean } {
+  try {
+    const raw = localStorage.getItem(storageKey)
+    return { data: raw ? schema.parse(JSON.parse(raw)) : fresh(), error: false }
+  } catch {
+    return { data: fresh(), error: true }
+  }
+}
+export function saveData(data: Data): boolean {
+  try {
+    const encoded = JSON.stringify(data)
+    if (localStorage.getItem(storageKey) !== encoded) localStorage.setItem(storageKey, encoded)
+    return true
+  } catch {
+    return false
+  }
+}
+export function kg(value: number, unit: Unit) {
+  return unit === 'kg' ? value : value / 2.2046226218
+}
+export function formatWeight(value: number, unit: Unit) {
+  return Number((unit === 'kg' ? value : value * 2.2046226218).toFixed(1))
+}
+export function latestWeight(weights: Data['weights'], day: string) {
+  const date = Object.keys(weights)
+    .filter((k) => k <= day)
+    .sort()
+    .at(-1)
+  return date ? { day: date, value: weights[date] } : null
+}
+export const equipment = (list: Move[]) =>
+  [
+    list.some((key) => ['press', 'goblet', 'deadlift', 'row', 'curl'].includes(key))
+      ? 'Light dumbbells'
+      : 'Bodyweight',
+    list.includes('sit') && 'sturdy chair',
+    list.some((key) => ['wall', 'brace', 'slide'].includes(key)) && 'wall',
+    list.some((key) => ['calf', 'balance', 'lift', 'kick'].includes(key)) && 'stable support',
+  ]
+    .filter(Boolean)
+    .join(' · ')

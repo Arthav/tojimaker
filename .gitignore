@@ -1,0 +1,13 @@
+node_modules/
+dist/
+coverage/
+test-results/
+playwright-report/
+.vercel/
+*.log
+.env*
+!.env.example
+.review/
+deliverables/
+TojiMaker-*.json
+supabase/.temp/

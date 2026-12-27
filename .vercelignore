@@ -1,0 +1,13 @@
+.review/
+design/
+docs/
+deliverables/
+test-results/
+playwright-report/
+node_modules/
+dist/
+coverage/
+*.log
+.env*
+TojiMaker-*.json
+supabase/

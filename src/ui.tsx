@@ -1,0 +1,182 @@
+import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  ChartNoAxesColumnIncreasing,
+  ChevronLeft,
+  ChevronRight,
+  Clock3,
+  Dumbbell,
+  X,
+} from 'lucide-react'
+import { shift, pretty } from './dates'
+import { minutes } from './engine'
+import type { Workout } from './catalog'
+import type { Data, Meal, Plan, Update } from './model'
+
+export const pages = ['Home', 'Workouts', 'Nutrition', 'Progress'] as const
+export type Page = (typeof pages)[number]
+export type Sheet =
+  | { kind: 'profile'; start?: Workout; reviewing?: boolean }
+  | { kind: 'workout'; id: Workout }
+  | { kind: 'weight' | 'water'; day: string }
+  | { kind: 'meal'; day: string; entry?: Meal }
+  | { kind: 'session' | 'alerts' | 'settings' | 'hold' | 'streak' | 'safety' }
+  | null
+export type AppState = {
+  data: Data
+  update: Update
+  today: string
+  open: (sheet: Sheet) => void
+  go: (page: Page) => void
+  toast: (text: string) => void
+  start: (id: Workout) => void
+}
+export const AppContext = createContext<AppState | null>(null)
+export const useApp = () => useContext(AppContext)!
+
+export function Slashes() {
+  return (
+    <span className="slashes" aria-hidden="true">
+      <i />
+      <i />
+    </span>
+  )
+}
+export function Heading({ children, action }: { children: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="section-head">
+      <h2>
+        <Slashes />
+        <span className="display">{children}</span>
+      </h2>
+      {action}
+    </div>
+  )
+}
+export function Meta({ plan }: { plan: Plan }) {
+  return (
+    <div className="meta">
+      <span>
+        <Clock3 />
+        {minutes(plan)} min
+      </span>
+      <span>
+        <Dumbbell />
+        {plan.exercises.length + 3} exercises
+      </span>
+      <span>
+        <ChartNoAxesColumnIncreasing />
+        {plan.level}
+      </span>
+    </div>
+  )
+}
+export function SheetFrame({
+  title,
+  children,
+  onBack,
+  wide = false,
+  onClose,
+}: {
+  title: string
+  children: ReactNode
+  onBack?: () => void
+  wide?: boolean
+  onClose?: () => void
+}) {
+  const { open } = useApp()
+  const dialog = useRef<HTMLDialogElement>(null)
+  function close() {
+    if (onClose) onClose()
+    else open(null)
+  }
+  useEffect(() => {
+    const el = dialog.current!
+    el.showModal()
+    return () => el.close()
+  }, [])
+  return (
+    <dialog
+      className={wide ? 'sheet wide' : 'sheet'}
+      ref={dialog}
+      aria-labelledby="dialog-title"
+      onCancel={(e) => {
+        e.preventDefault()
+        close()
+      }}
+      onClick={(e) => {
+        if (e.target === dialog.current) close()
+      }}
+    >
+      <div className="sheet-inner">
+        <header className="sheet-title">
+          {onBack && (
+            <button className="icon" onClick={onBack} aria-label="Back">
+              <ArrowLeft />
+            </button>
+          )}
+          <h2 className="display" id="dialog-title">
+            {title}
+          </h2>
+          <button className="icon subtle" aria-label="Close" onClick={close}>
+            <X />
+          </button>
+        </header>
+        {children}
+      </div>
+    </dialog>
+  )
+}
+export function DateControl({ day, change }: { day: string; change: (d: string) => void }) {
+  const { today } = useApp()
+  return (
+    <div className="date-control">
+      <button className="icon" aria-label="Previous day" onClick={() => change(shift(day, -1))}>
+        <ChevronLeft />
+      </button>
+      <button onClick={() => change(today)}>
+        {day === today ? 'Today' : pretty(day, { month: 'short', day: 'numeric', year: 'numeric' })}
+      </button>
+      <button
+        className="icon"
+        aria-label="Next day"
+        disabled={day >= today}
+        onClick={() => change(shift(day, 1))}
+      >
+        <ChevronRight />
+      </button>
+    </div>
+  )
+}
+export function Choices<T extends string | number>({
+  items,
+  value,
+  change,
+  label,
+  name,
+}: {
+  items: readonly T[]
+  value: T
+  change: (v: T) => void
+  label: string
+  name?: (v: T) => string
+}) {
+  return (
+    <div className="choices" role="group" aria-label={label}>
+      {items.map((item) => (
+        <button type="button" aria-pressed={value === item} key={item} onClick={() => change(item)}>
+          {name ? name(item) : item}
+        </button>
+      ))}
+    </div>
+  )
+}
+export function TextLink({ children, onClick }: { children: ReactNode; onClick: () => void }) {
+  return (
+    <button className="link" onClick={onClick}>
+      {children}
+      <ArrowRight size={16} />
+    </button>
+  )
+}
