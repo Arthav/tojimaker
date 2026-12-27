@@ -69,7 +69,7 @@ test('navigation, planner and diary meet automated accessibility checks', async 
   await click('Review session')
   await check('Session preview')
   await click('Start session')
-  await click('Pause')
+  await click('Pause workout')
   await check('Session player')
   await click('End workout')
   await click('Finish & give feedback')

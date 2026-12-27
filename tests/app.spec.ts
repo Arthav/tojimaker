@@ -54,7 +54,7 @@ test('choose a build and tailor movements and duration, then resume on refresh',
   await expect(page.getByRole('timer')).toHaveText('00:05')
   await click(page, 'Start now')
   await expect(page.getByRole('timer')).toHaveText('02:59', { timeout: 5000 })
-  await click(page, 'Pause')
+  await click(page, 'Pause workout')
   const saved = await snapshot(page)
   expect(saved.active.plan.exercises).toEqual(['sit', 'row', 'deadlift', 'wall', 'brace'])
   expect(saved.profile.style).toBe(1)

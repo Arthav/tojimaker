@@ -13,6 +13,7 @@ export function Film({ move, expand }: { move: Move; expand?: () => void }) {
   const [error, failed] = useState(false)
   const [position, seek] = useState(0)
   const title = moves[move][0]
+  const toggleLabel = playing ? 'Pause demo' : 'Play demo'
   const poster = '/demos/' + move + '.webp'
   function play() {
     void video.current?.play().catch(() => change(false))
@@ -75,9 +76,10 @@ export function Film({ move, expand }: { move: Move; expand?: () => void }) {
           disabled={error}
           className="film-toggle"
           onClick={() => (playing ? video.current?.pause() : play())}
-          aria-label={playing ? 'Pause demo' : 'Play demo'}
+          aria-label={toggleLabel}
         >
           {playing ? <Pause size={17} /> : <Play size={17} />}
+          {expand && toggleLabel}
         </button>
       </div>
       {!expand && !error && (

@@ -352,7 +352,7 @@ export function Session({
   const label = preparing
     ? 'Get ready'
     : rest
-      ? 'Rest · Up next'
+      ? 'Up next · ' + title
       : stage.label + (main ? ' · ' + (number + 1) + '/5' : '')
   const preview = next?.move === 'rest' ? stages[state.index + 2] : next
   return (
@@ -365,7 +365,7 @@ export function Session({
               {label}
             </div>
             <h3 className="display" aria-live="polite">
-              {title}
+              {rest ? 'Rest' : title}
             </h3>
           </div>
           <div className="digits">
@@ -409,7 +409,7 @@ export function Session({
             {running ? (
               <>
                 <Pause size={17} fill="currentColor" />
-                Pause
+                Pause workout
               </>
             ) : (
               <>

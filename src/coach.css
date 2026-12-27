@@ -22,6 +22,13 @@
 .studio.resting {
   --highlight: #78c3ff;
 }
+.studio.resting .clock-row h3,
+.studio.resting .digits strong {
+  color: var(--highlight);
+}
+.studio.resting .over {
+  color: #d2d2dc;
+}
 .studio progress,
 .phase progress {
   display: block;
@@ -585,6 +592,13 @@
   }
   .learn-link img {
     width: 65px;
+  }
+}
+@media (max-width: 380px) {
+  .player-foot .pair .primary {
+    font-size: 13px;
+    padding-inline: 4px;
+    gap: 4px;
   }
 }
 @media (max-width: 350px) {
