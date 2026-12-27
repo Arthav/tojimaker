@@ -4,6 +4,8 @@ A mobile-first fitness web app for adults. First-time setup asks seven questions
 
 Choose **Import backup** to move existing progress or **Explore first** to browse. Until you save a plan, setup reopens when you return. You can dismiss it and use **Personalize myself** at the top of Home later. **Set up & start** asks four questions before you review your session. Choose **All plan settings** there for the full setup. After saving, use **Personalize myself** to edit your plan or **Profile & data → Guided setup** to repeat the questions between sessions.
 
+On **Home**, start or resume today's workout at the top. Use **Daily check-in** for weight, calories, water and walking. **View program** shows your training phases, **Change build** switches your focus, and **Weekly plan** opens the next seven days in Workouts.
+
 [Phone preview](docs/phone.png) · [Desktop preview](docs/desktop.png) · [Workout library](docs/library.png)
 
 <p>

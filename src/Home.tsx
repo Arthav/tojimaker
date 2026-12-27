@@ -1,5 +1,6 @@
 import { useState, useRef } from 'react'
 import {
+  BookOpen,
   CalendarDays,
   Check,
   ChevronLeft,
@@ -12,16 +13,14 @@ import {
   SlidersHorizontal,
   UserRoundPen,
 } from 'lucide-react'
-import { banner, buildKeys, builds, workoutName, workouts, type Workout } from './catalog'
-import { character } from './experience'
+import { banner, builds, workoutName, workouts, type Build, type Workout } from './catalog'
+import { BuildChoices } from './SetupQuestion'
 import { feedback } from './sound'
 import { formatWeight, latestWeight } from './model'
-import { makePlan, mealTotals, scheduledFor } from './engine'
+import { makePlan, mealTotals, program, scheduledFor, upcoming } from './engine'
 import { pretty } from './dates'
-import { Heading, Meta, useApp } from './ui'
-import { Week } from './Workouts'
-import { ProgramCard } from './Program'
-import { LearnButton } from './Guide'
+import { Meta, SheetFrame, useApp } from './ui'
+import { activity, WalkLink } from './Program'
 import { LevelStrip } from './Level'
 
 function Personalize() {
@@ -128,7 +127,7 @@ function Hero({ items }: { items: Workout[] }) {
                         : 'Start workout'}
           </button>
           <button className="secondary" onClick={() => open({ kind: 'workout', id })}>
-            View details
+            View details <ChevronRight size={16} />
           </button>
         </div>
       </div>
@@ -159,73 +158,102 @@ function Hero({ items }: { items: Workout[] }) {
 }
 
 function Targets() {
-  const {
-    look,
-    data: { profile, active, hold },
-    update,
-    open,
-    today,
-    toast,
-  } = useApp()
+  const { data, update, open, today, toast } = useApp()
+  const { profile, active, hold } = data
+  const [picker, setPicker] = useState<'choose' | Build>()
+  const preview = picker === 'choose' ? undefined : picker
+  const candidate = preview && { ...data, profile: { ...profile, build: preview } }
+  const progress = candidate && program(candidate, today)
+  const due = candidate && scheduledFor(candidate, today)
+  const later =
+    candidate &&
+    (active || due === 'flow' || data.history.some((log) => log.day === today && log.complete))
+      ? upcoming(candidate, today)
+      : undefined
+  function pick(build: Build) {
+    if (build === profile.build) {
+      setPicker(undefined)
+      open({ kind: 'profile' })
+    } else if (profile.configured || data.history.length || active) {
+      setPicker(build)
+    } else {
+      apply(build)
+    }
+  }
+  function apply(build: Build) {
+    // The original dates keep both the rotation and each build's earned days intact.
+    update({ profile: { ...profile, build } })
+    setPicker(undefined)
+    toast(
+      builds[build].name +
+        (active ? ' build applies after this session' : ' build selected · Plan updated'),
+    )
+  }
   return (
-    <section>
-      <Heading
-        action={
-          !profile.configured &&
-          !active &&
-          !hold && (
-            <button className="link" onClick={() => open({ kind: 'setup' })}>
-              <SlidersHorizontal size={16} />
-              Set up my plan
-            </button>
-          )
-        }
-      >
-        Target build
-      </Heading>
-      <div className="targets">
-        {buildKeys.map((key) => {
-          const selected = key === profile.build
-          return (
-            <button
-              type="button"
-              className="target"
-              aria-pressed={selected}
-              key={key}
-              onClick={() => {
-                if (selected) {
-                  open({ kind: 'profile' })
-                  return
-                }
-                update({ profile: { ...profile, build: key, anchor: today, started: today } })
-                toast(
-                  builds[key].name +
-                    (active ? ' build applies after this session' : ' build selected · Plan updated'),
-                )
-              }}
-            >
-              <img src={character(key, profile.style, look.letter)} alt="" />
-              {selected && (
-                <span className="tick">
-                  <Check size={16} strokeWidth={3.4} />
-                </span>
+    <>
+      <button className="link" aria-haspopup="dialog" onClick={() => setPicker('choose')}>
+        <SlidersHorizontal size={16} />
+        Change build
+      </button>
+      {picker === 'choose' && (
+        <SheetFrame wide title="Target build" onClose={() => setPicker(undefined)}>
+          <div className="form-body">
+            <BuildChoices selected={profile.build} style={profile.style} onPick={pick} />
+            {!profile.configured && !active && !hold && (
+              <button
+                className="secondary"
+                onClick={() => {
+                  setPicker(undefined)
+                  open({ kind: 'setup' })
+                }}
+              >
+                Set up my plan
+              </button>
+            )}
+          </div>
+        </SheetFrame>
+      )}
+      {preview && candidate && progress && (
+        <SheetFrame
+          title={'Switch to ' + builds[preview].name + '?'}
+          onBack={() => setPicker('choose')}
+          onClose={() => setPicker(undefined)}
+        >
+          <div className="form-body">
+            <div className="stack">
+              <h3>
+                {builds[preview].focus} · {progress.done}/{progress.total} days
+              </h3>
+              {!hold && due && (
+                <p>
+                  {later ? pretty(later.date) : 'Today'} · {workoutName(later?.plan.id ?? due)}
+                </p>
               )}
-              <span className="target-text">
-                <span className="display">{builds[key].name}</span>
-                <span className="focus">{builds[key].focus}</span>
-              </span>
-            </button>
-          )
-        })}
-      </div>
-    </section>
+              <p>Each build keeps its own progress. You can switch back anytime.</p>
+            </div>
+          </div>
+          <div className="sheet-foot">
+            <div className="stack grow">
+              <button className="primary" onClick={() => apply(preview)}>
+                Switch to {builds[preview].name}
+              </button>
+              <button className="secondary" onClick={() => setPicker(undefined)}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        </SheetFrame>
+      )}
+    </>
   )
 }
+
 function CheckIn() {
   const { data, today, open } = useApp()
   const latest = latestWeight(data.weights, today)
   const { unit } = data.profile
   const { kcal } = mealTotals(data.meals, today)
+  const { walking, goal } = activity(data, today)
   const rows = [
     {
       kind: 'weight',
@@ -236,14 +264,14 @@ function CheckIn() {
     },
     {
       kind: 'meal',
-      label: 'Calories eaten',
+      label: 'Calories',
       value: kcal.toLocaleString('en-US'),
       unit: 'kcal',
       icon: Flame,
     },
     {
       kind: 'water',
-      label: 'Water intake',
+      label: 'Water',
       value: (data.water[today] || 0).toLocaleString('en-US'),
       unit: 'ml',
       icon: Droplets,
@@ -251,56 +279,87 @@ function CheckIn() {
   ] as const
   return (
     <section>
-      <Heading
-        action={
-          <span className="date">
-            <CalendarDays size={16} />
-            {pretty(today, { weekday: 'short', month: 'short', day: 'numeric' })}
-          </span>
-        }
-      >
-        Daily check-in
-      </Heading>
-      <div className="checks panel">
-        {rows.map(({ kind, label, icon: Icon, value, unit }) => (
-          <button className={'check-row ' + kind} key={kind} onClick={() => open({ kind, day: today })}>
-            <span className="square">
-              <Icon />
-            </span>
-            <span className="check-label">
-              {label}
-              <strong>
-                {value} <small>{unit}</small>
-              </strong>
-            </span>
-            <span className="round">
-              <Plus size={19} />
-            </span>
-          </button>
-        ))}
+      <div className="home-heading">
+        <h2>Daily check-in</h2>
+        <span className="date">
+          {pretty(today, { weekday: 'short', month: 'short', day: 'numeric' })}
+        </span>
+      </div>
+      <div className="panel home-log">
+        <div className="checks">
+          {rows.map(({ kind, label, icon: Icon, value, unit }) => (
+            <button
+              className={'check-row ' + kind}
+              key={kind}
+              onClick={() => open({ kind, day: today })}
+            >
+              <Icon size={20} />
+              <span className="check-label">
+                {label}
+                <strong>
+                  {value} <small>{unit}</small>
+                </strong>
+              </span>
+              <span className="round">
+                <Plus size={19} />
+              </span>
+            </button>
+          ))}
+        </div>
+        <WalkLink walking={walking} goal={goal} />
       </div>
     </section>
   )
 }
+
+function Plan() {
+  const { data, today, open } = useApp()
+  const { week, weeks, done, total, finished } = program(data, today)
+  return (
+    <section>
+      <div className="home-heading">
+        <h2>{builds[data.profile.build].name} plan</h2>
+        <Targets />
+      </div>
+      <div className="panel home-plan">
+        <button className="phase" onClick={() => open({ kind: 'program' })}>
+          <span className="phase-info">
+            <b>{finished ? 'Program complete' : 'Week ' + week + ' of ' + weeks}</b>
+            <small>
+              {done}/{total} days completed
+            </small>
+          </span>
+          <strong>{finished ? 'Review results' : 'View program'}</strong>
+          <ChevronRight size={17} />
+        </button>
+        <LevelStrip />
+      </div>
+    </section>
+  )
+}
+
 export default function Home() {
-  const { data, today } = useApp()
+  const { data, today, go, open } = useApp()
   const complete = data.history.find((log) => log.day === today && log.complete)
   const first = complete?.plan.id ?? scheduledFor(data, today)
   const items = Array.from(new Set<Workout>([first, 'ignition', 'rush', 'forge'])).slice(0, 3)
   return (
     <>
-      <div className="home-overview">
-        <Personalize />
-        <LevelStrip />
-      </div>
+      {!data.profile.configured && <Personalize />}
       <Hero key={items.join('-') + data.profile.build} items={items} />
       <div className="dashboard">
-        <Targets />
-        <LearnButton />
         <CheckIn />
+        <Plan />
       </div>
-      <Week />
-      <ProgramCard />
+      <div className="home-links">
+        <button className="link" onClick={() => go('Workouts')}>
+          <CalendarDays size={17} /> Weekly plan
+        </button>
+        <button className="link" onClick={() => open({ kind: 'learn' })}>
+          <BookOpen size={17} /> Exercise guide
+        </button>
+        {data.profile.configured && <Personalize />}
+      </div>
     </>
   )
 }

@@ -52,15 +52,6 @@
   .targets {
     gap: 12px;
   }
-  .checks {
-    padding-inline: 18px;
-  }
-  .check-row {
-    gap: 13px;
-  }
-  .focus {
-    font-size: 12px;
-  }
   .target-text {
     left: 15px;
     bottom: 16px;
@@ -76,6 +67,11 @@
   }
 }
 @media (max-width: 980px) {
+  .hero:before {
+    background:
+      linear-gradient(90deg, #09090cbb, #09090c6e 45%, transparent 72%),
+      linear-gradient(0deg, #09090cb8, transparent 60%);
+  }
   :root {
     --gutter: 3.4vw;
     --gap: 18px;
@@ -125,9 +121,6 @@
   .hero-actions .secondary {
     min-width: 0;
   }
-  .dashboard {
-    grid-template-columns: minmax(0, 1.85fr) minmax(278px, 1fr);
-  }
   .section-head h2 {
     font-size: 22px;
     gap: 9px;
@@ -153,9 +146,6 @@
     left: 12px;
     gap: 3px;
   }
-  .focus {
-    font-size: 11px;
-  }
   .targets {
     gap: 10px;
   }
@@ -167,9 +157,6 @@
   }
   .check-label strong {
     font-size: 19px;
-  }
-  .checks {
-    padding-inline: 15px;
   }
   .square {
     width: 38px;
@@ -254,11 +241,6 @@
   .hero-title.long {
     font-size: 48px;
   }
-  .hero:before {
-    background:
-      linear-gradient(90deg, #09090cbd, transparent 70%),
-      linear-gradient(0deg, #09090cb8, transparent 60%);
-  }
   .hero .meta {
     text-shadow: 0 1px 5px #000;
   }
@@ -275,36 +257,14 @@
     bottom: 16px;
     gap: 5px;
   }
-  .focus {
-    font-size: 13px;
-  }
   .targets {
     gap: 14px;
   }
   .section-head h2 {
     font-size: 24px;
   }
-  .checks {
-    grid-template-rows: auto;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    padding: 0;
-    min-height: 124px;
-  }
-  .check-row {
-    position: relative;
-    padding: 15px 18px;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 10px;
-  }
-  .check-row + .check-row {
-    border-top: 0;
-    border-left: 1px solid var(--edge);
-  }
-  .round {
-    position: absolute;
-    right: 14px;
-    top: 17px;
+  .home-links {
+    gap: 8px 24px;
   }
   .date svg {
     display: block;
@@ -491,7 +451,18 @@
     gap: 22px;
   }
   .dashboard {
-    gap: 21px;
+    gap: 16px;
+  }
+  .home-heading {
+    margin-bottom: 4px;
+  }
+  .home-links {
+    justify-content: space-around;
+    margin-top: -6px;
+    gap: 6px 16px;
+  }
+  .home-links .link {
+    font-size: 13px;
   }
   .section-head {
     margin-bottom: 11px;
@@ -532,11 +503,6 @@
     font-size: clamp(17px, 4.7vw, 23px);
     margin-left: -2px;
   }
-  .focus {
-    font-size: clamp(9px, 2.43vw, 12px);
-    line-height: 1.35;
-    white-space: nowrap;
-  }
   .target[aria-pressed='true']:after {
     border-width: 2px;
   }
@@ -551,10 +517,14 @@
   }
   .check-row {
     padding: 14px 12px;
-    gap: 10px;
+    gap: 8px;
+  }
+  .check-row > svg {
+    width: 18px;
+    height: 18px;
   }
   .check-label {
-    font-size: 11px;
+    font-size: 12px;
     gap: 3px;
   }
   .check-label strong,
@@ -575,8 +545,8 @@
     height: 18px;
   }
   .round {
-    right: 10px;
-    top: 16px;
+    right: 8px;
+    top: 10px;
     width: 26px;
     height: 26px;
   }
@@ -799,9 +769,6 @@
   .target {
     aspect-ratio: 0.71;
   }
-  .focus {
-    font-size: 8px;
-  }
   .target-text .display {
     font-size: 16px;
   }
@@ -830,17 +797,18 @@
   .stats .panel {
     padding: 12px 8px;
   }
-  .stats .panel,
-  .check-label {
+  .stats .panel {
     font-size: 10px;
+  }
+  .check-label {
+    font-size: 11px;
   }
   .stats .panel strong,
   .check-label strong {
     font-size: 16px;
   }
   .round {
-    right: 8px;
-    top: 14px;
+    top: 8px;
   }
   .sheet {
     --pad: 14px;

@@ -33,6 +33,23 @@ export function activity(data: Data, today: string) {
   const recovery = logs.filter((l) => l.complete && (l.lighter || l.plan.id === 'flow')).length
   return { training, walking, goal, sessions: logs.filter((l) => l.complete).length, rest, recovery }
 }
+export function WalkLink({ walking, goal }: { walking: number; goal: number }) {
+  const { open } = useApp()
+  return (
+    <button className="walk-link" onClick={() => open({ kind: 'walk' })}>
+      <Footprints size={21} />
+      <span>
+        Walking{' '}
+        <small>
+          {walking}
+          {goal ? ' / ' + goal : ''} min this week
+        </small>
+      </span>
+      <strong>{goal || walking ? 'Log walk' : 'Set goal'}</strong>
+    </button>
+  )
+}
+
 export function ProgramCard({ report = false }: { report?: boolean }) {
   const { data, today, open } = useApp()
   const { week, weeks, title, done, total, finished } = program(data, today)
@@ -74,17 +91,7 @@ export function ProgramCard({ report = false }: { report?: boolean }) {
             {recovery === 1 ? 'session' : 'sessions'}
           </p>
         )}
-        <button className="walk-link" onClick={() => open({ kind: 'walk' })}>
-          <Footprints size={21} />
-          <span>
-            Walking{' '}
-            <small>
-              {walking}
-              {goal ? ' / ' + goal : ''} min this week
-            </small>
-          </span>
-          <strong>{goal || walking ? 'Log walk' : 'Set goal'}</strong>
-        </button>
+        <WalkLink walking={walking} goal={goal} />
       </div>
     </section>
   )

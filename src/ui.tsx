@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { createContext, useContext, useLayoutEffect, useRef, type ReactNode } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -107,7 +107,8 @@ export function SheetFrame({
   useLayoutEffect(() => {
     pendingFeedback('open')
   }, [title])
-  useEffect(() => {
+  // Close before React removes the dialog so the browser can restore focus to its trigger.
+  useLayoutEffect(() => {
     const el = dialog.current!
     el.showModal()
     return () => el.close()

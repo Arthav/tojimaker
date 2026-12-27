@@ -222,6 +222,7 @@ test('Home prompts for an unfinished profile and keeps personalization available
   const personalize = page.getByRole('button', { name: /^Personalize myself/ })
   const prompt = 'Set up your profile before training.'
   await expect(personalize).toHaveAccessibleName('Personalize myself ' + prompt)
+  await click(page, 'Change build')
   await click(page, 'Lean Cardio & endurance')
   await personalize.click()
   await expect(page.getByRole('dialog')).toHaveAccessibleName('Personalize your plan')
@@ -258,6 +259,7 @@ test('dismissing the launch prompt keeps guided setup and local entries availabl
   await click(page, 'Add water')
   await page.reload()
   await click(page, 'Close')
+  await click(page, 'Change build')
   await click(page, 'Set up my plan')
   await click(page, 'Power Muscle & strength')
   await continueThrough(page, ...toProgramLength)

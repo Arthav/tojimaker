@@ -232,6 +232,22 @@
   font-size: clamp(38px, 4vw, 56px);
   color: var(--accent);
 }
+@media (min-width: 621px) {
+  .sheet .setup-builds {
+    gap: 14px;
+  }
+  .sheet .build-pick {
+    min-height: 230px;
+    height: clamp(230px, 38dvh, 295px);
+  }
+  .sheet .build-label {
+    left: 16px;
+    font-size: 13px;
+  }
+  .sheet .build-label .display {
+    font-size: 32px;
+  }
+}
 .setup-actions {
   position: sticky;
   bottom: 0;

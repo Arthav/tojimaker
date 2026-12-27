@@ -526,8 +526,10 @@ footer button {
 }
 .hero-actions .secondary {
   min-width: 138px;
-  background: #18181ada;
-  border-color: #56565a;
+  background: transparent;
+  border-color: transparent;
+  gap: 4px;
+  text-shadow: 0 1px 5px #000;
 }
 .carousel,
 .dots,
@@ -570,12 +572,45 @@ footer button {
 }
 .dashboard {
   display: grid;
-  grid-template-columns: minmax(0, 1.94fr) minmax(340px, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--gap);
 }
 .dashboard > section {
   display: grid;
   grid-template-rows: auto 1fr;
+}
+.home-heading,
+.home-links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.home-heading {
+  min-height: 44px;
+  margin-bottom: 10px;
+}
+.home-heading h2 {
+  font-size: clamp(17px, 2vw, 21px);
+  letter-spacing: -0.025em;
+}
+.home-heading .link,
+.home-links .link {
+  min-height: 44px;
+}
+.home-log,
+.home-plan {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  min-width: 0;
+}
+.home-links {
+  justify-content: flex-start;
+  gap: 12px 32px;
+  flex-wrap: wrap;
+  margin-top: -12px;
+}
+.home-links .link {
+  font-size: 14px;
 }
 .section-head,
 .section-head h2,
@@ -673,25 +708,25 @@ footer button {
   font-size: clamp(24px, 2vw, 30px);
   letter-spacing: 0.012em;
 }
-.focus {
-  font-size: 13px;
-  color: #d0cfd5;
-  font-weight: 600;
-}
 .checks {
   display: grid;
-  grid-template-rows: repeat(3, 1fr);
-  padding: 0 22px;
-  height: 100%;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .check-row {
   display: flex;
-  gap: 16px;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 12px;
+  position: relative;
+  padding: 19px clamp(12px, 1.6vw, 24px);
   text-align: left;
 }
 .check-row + .check-row {
-  border-top: 1px solid #2b2b2f;
+  border-left: 1px solid var(--edge);
+}
+.check-row > svg {
+  color: var(--color);
 }
 .check-label {
   display: flex;
@@ -741,10 +776,13 @@ footer button {
   --tint: #153328;
 }
 .round {
-  border: 1px solid #38383e;
-  width: 34px;
-  height: 34px;
-  margin-left: auto;
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  background: none;
+  color: var(--soft);
+  width: 30px;
+  height: 30px;
   transition: background 0.2s;
 }
 .week {
@@ -821,7 +859,6 @@ footer button {
   .target:hover img {
     transform: scale(1.045);
   }
-  .check-row:hover .round,
   .day:hover,
   .stats button:hover {
     background: #222228;
@@ -830,7 +867,6 @@ footer button {
   .check-row:hover .round {
     background: var(--tint);
     color: var(--color);
-    border-color: var(--color);
   }
   .option:hover,
   summary:hover,

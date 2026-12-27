@@ -51,6 +51,44 @@ test('rating Sunday on Tuesday keeps the original workout date and Tuesday’s c
   await expect(pending).toHaveCount(0)
 })
 
+test('previewing a build and switching back preserves earned days and the rotation', async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date(2026, 11, 29, 12) })
+  const sunday = '2026-12-27'
+  const saved = fresh(sunday)
+  saved.profile.configured = true
+  const plan = makePlan('ignition', saved.profile, 0)
+  Object.assign(saved, finish(saved, advance(begin(plan), sequence(plan), 1500), sunday, 'right', ''))
+  await page.goto('/')
+  await page.evaluate(
+    ([key, value]) => localStorage.setItem(key, value),
+    [storageKey, JSON.stringify(saved)],
+  )
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Cardio Rush' })).toBeVisible()
+  await expect(page.getByText('1/12 days')).toBeVisible()
+  await tap(page, 'Change build')
+  await tap(page, 'Power Muscle & strength')
+  await expect(page.getByRole('dialog')).toContainText('Power')
+  await expect(button(page, 'Cancel')).toBeInViewport({ ratio: 1 })
+  await expect(button(page, 'Switch to Power')).toBeInViewport({ ratio: 1 })
+  await tap(page, 'Cancel')
+  await expect(page.getByText('1/12 days')).toBeVisible()
+  await tap(page, 'Change build')
+  await tap(page, 'Power Muscle & strength')
+  await tap(page, 'Switch to Power')
+  await expect(page.getByText('0/12 days')).toBeVisible()
+  await page.reload()
+  await tap(page, 'Change build')
+  await tap(page, 'Athletic Strength & agility')
+  await tap(page, 'Switch to Athletic')
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Cardio Rush' })).toBeVisible()
+  await expect(page.getByText('1/12 days')).toBeVisible()
+  await expect(page.locator('.level-strip')).toContainText('Level 2')
+})
+
 test('exercise and workout search accept spaces, hyphens and plurals', async ({ page }) => {
   await guided(page)
   await page.getByRole('button', { name: /^Exercise guide/ }).tap()

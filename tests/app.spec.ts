@@ -25,8 +25,10 @@ async function startSession(page: Page) {
 }
 
 test('choose a build and tailor movements and duration, then resume on refresh', async ({ page }) => {
+  await click(page, 'Change build')
   await click(page, 'Lean Cardio & endurance')
   await expect(page.locator('h1')).toHaveText('Cardio Rush')
+  await click(page, 'Change build')
   await click(page, 'Power Muscle & strength')
   await expect(page.locator('h1')).toHaveText('Strength Forge')
   await click(page, 'Set up & start')
@@ -169,6 +171,7 @@ test('meal and water corrections and dated weight history persist offline', asyn
   await expect(page.locator('.chart')).toBeVisible()
   await nav(page, 'Home')
   await expect(page.locator('.check-row.weight')).toContainText('81.7')
+  await click(page, 'Change build')
   await click(page, 'Lean Cardio & endurance')
   await expect
     .poll(() => page.locator('.hero-art').evaluate((e: HTMLImageElement) => e.naturalWidth))
