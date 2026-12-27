@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { buildKeys, moves, rotations, standing, workoutKeys } from '../src/catalog'
 import { daysBetween, shift, weekday } from '../src/dates'
 import { coaching, movementGroups, substitutions } from '../src/coaching'
+import { experience, levelAt, ranks } from '../src/experience'
 import {
   adaptation,
   advance,
@@ -35,6 +36,62 @@ const seed = fresh(day)
 const profile = seed.profile
 const plan = makePlan('ignition', profile, 0)
 const state = begin(plan)
+
+test('level thresholds carry excess XP forward and rank S continues leveling', () => {
+  assert.deepEqual(
+    [0, 99, 100, 224, 225, 375].map((n) => levelAt(n).level),
+    [1, 1, 2, 2, 3, 4],
+  )
+  assert.equal(levelAt(120).into, 20)
+  assert.equal(levelAt(120).needed, 125)
+  for (const rank of ranks) {
+    const previous = rank.at - 1
+    const xp = previous * 100 + ((previous * (previous - 1)) / 2) * 25
+    assert.equal(levelAt(xp).rank.letter, rank.letter)
+    if (xp > 0) assert.notEqual(levelAt(xp - 1).rank.letter, rank.letter)
+  }
+  assert.equal(levelAt(30000).rank.letter, 'S')
+  assert.ok(levelAt(30000).level > ranks.at(-1)!.at)
+})
+
+test('existing complete sessions earn once per date, with no XP for skipping, pain or future dates', () => {
+  const full = advance(state, sequence(plan), 1500)
+  const log = finish(seed, full, day, 'right', '').history![0]
+  const older = { ...log, day: shift(day, -5), workSeconds: undefined }
+  const history = [
+    { ...log },
+    log,
+    older,
+    { ...log, day: shift(day, -2), lighter: true },
+    { ...log, day: shift(day, -3), complete: false },
+    { ...log, day: shift(day, -4), rating: 'pain' as const },
+    { ...log, day: shift(day, -6), workSeconds: 0 },
+    { ...log, day: shift(day, -7), seconds: 0 },
+    { ...log, day: shift(day, 1) },
+  ]
+  const data = { ...seed, history }
+  const result = experience(data, day)
+  assert.equal(result.days, 3)
+  assert.equal(result.xp, 350)
+  assert.equal(result.earned.get(history[0]) ?? 0, 0)
+  assert.equal(result.earned.get(log), 150)
+  assert.equal(result.earned.get(older), 100)
+  assert.equal(experience(schema.parse(data), day).xp, 350)
+})
+
+test('walking earns a capped reward and editing a date cannot farm XP', () => {
+  const walks = { [day]: 1, [shift(day, -1)]: 0, [shift(day, 1)]: 12 }
+  assert.equal(experience({ ...seed, walks }, day).xp, 20)
+  assert.equal(experience({ ...seed, walks: { ...walks, [day]: 60 } }, day).xp, 20)
+  assert.equal(experience({ ...seed, walks: { ...walks, [day]: 0 } }, day).xp, 0)
+  const diary: Data = {
+    ...seed,
+    weights: { [day]: 75 },
+    water: { [day]: 2000 },
+    restDays: { [day]: true },
+  }
+  assert.equal(experience(diary, day).xp, 0)
+})
 
 test('all 35 demos have cues, unique library entries and alternatives respecting limits', () => {
   const listed = Object.values(movementGroups).flat()

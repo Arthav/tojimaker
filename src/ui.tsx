@@ -21,7 +21,7 @@ export type Sheet =
   | { kind: 'workout'; id: Workout }
   | { kind: 'ready'; id: Workout; restDay?: boolean }
   | { kind: 'summary'; day?: string }
-  | { kind: 'walk' | 'program' | 'learn' }
+  | { kind: 'walk' | 'program' | 'learn' | 'level' | 'setup' }
   | { kind: 'weight' | 'water'; day: string }
   | { kind: 'meal'; day: string; entry?: Meal }
   | { kind: 'session'; launch?: boolean; settings?: { voice: boolean; vibrate: boolean } }

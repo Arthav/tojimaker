@@ -49,16 +49,19 @@ export function WeightField({
     </label>
   )
 }
-const ability = {
+export const ability = {
   Beginner: 'Short walks or a few supported squats feel manageable.',
   Intermediate: 'You can comfortably do a set of squats and knee push-ups.',
   Advanced: 'You regularly train with lunges, full push-ups and planks.',
 }
 
-export function ProfileEditor({ start, reviewing = false }: { start?: Workout; reviewing?: boolean }) {
-  const { data, today, update, open, toast } = useApp()
-  const [p, setP] = useState(data.profile)
-  const [second, setSecond] = useState(false)
+// Setup and later edits use the same conversion, schedule and pace rules.
+export function usePlanDraft(suggestedMinutes?: Profile['minutes']) {
+  const { data, today } = useApp()
+  const [p, setP] = useState<Profile>(() => ({
+    ...data.profile,
+    minutes: suggestedMinutes ?? data.profile.minutes,
+  }))
   const [weight, setWeight] = useState(
     data.weights[today] ? String(formatWeight(data.weights[today], p.unit)) : '',
   )
@@ -71,6 +74,42 @@ export function ProfileEditor({ start, reviewing = false }: { start?: Workout; r
     setGoal(convert(goal))
     edit({ unit: v })
   }
+
+  const changed = data.profile.build !== p.build || data.profile.days.join() !== p.days.join()
+  const changedProgram =
+    !data.profile.configured ||
+    p.build !== data.profile.build ||
+    (p.weeks ?? 4) !== (data.profile.weeks ?? 4)
+  const profile = {
+    ...p,
+    started: changedProgram ? today : (data.profile.started ?? data.profile.anchor),
+    weeks: p.weeks ?? 4,
+    configured: true,
+    goal: goal ? kg(+goal, p.unit) : null,
+    anchor: changed || !data.profile.configured ? today : p.anchor,
+  }
+  const weights = weight ? { ...data.weights, [today]: kg(+weight, p.unit) } : data.weights
+  const adjustment = data.hold ? -2 : p.level === data.profile.level ? data.adjustment : 0
+
+  return { p, edit, weight, setWeight, goal, setGoal, changeUnit, changed, profile, weights, adjustment }
+}
+
+export function ProfileEditor({ start, reviewing = false }: { start?: Workout; reviewing?: boolean }) {
+  const { data, today, update, open, toast } = useApp()
+  const [second, setSecond] = useState(false)
+  const {
+    p,
+    edit,
+    weight,
+    setWeight,
+    goal,
+    setGoal,
+    changeUnit,
+    changed,
+    profile,
+    weights,
+    adjustment,
+  } = usePlanDraft()
   function save(e: FormEvent) {
     e.preventDefault()
     if (!second) {
@@ -78,21 +117,6 @@ export function ProfileEditor({ start, reviewing = false }: { start?: Workout; r
       return
     }
     if (!p.days.length || p.days.length > 6) return
-    const changed = data.profile.build !== p.build || data.profile.days.join() !== p.days.join()
-    const changedProgram =
-      !data.profile.configured ||
-      p.build !== data.profile.build ||
-      (p.weeks ?? 4) !== (data.profile.weeks ?? 4)
-    const profile = {
-      ...p,
-      started: changedProgram ? today : (data.profile.started ?? data.profile.anchor),
-      weeks: p.weeks ?? 4,
-      configured: true,
-      goal: goal ? kg(+goal, p.unit) : null,
-      anchor: changed ? today : p.anchor,
-    }
-    const weights = weight ? { ...data.weights, [today]: kg(+weight, p.unit) } : data.weights
-    const adjustment = data.hold ? -2 : p.level === data.profile.level ? data.adjustment : 0
     const choice =
       start && changed && start === scheduled(data.profile, today) ? scheduled(profile, today) : start
     update({ profile, weights, adjustment, hold: data.hold && !reviewing })

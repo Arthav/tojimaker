@@ -5,6 +5,8 @@ import { clock, pretty, shift, weekday } from './dates'
 import { adaptation, minutes, program, upcoming, weeklyStreak } from './engine'
 import { type Data, type PerformanceEntry } from './model'
 import { Heading, SheetFrame, useApp } from './ui'
+import { EarnedXP } from './Level'
+import { experience, rewards } from './experience'
 
 export function performanceText(set: PerformanceEntry) {
   return [
@@ -180,7 +182,16 @@ export function WalkEditor() {
           else delete walks[date]
           update({ walks, walkingGoal: +goal })
           open(null)
-          toast('Walking updated')
+          const before = experience(data, today)
+          const after = experience({ history: data.history, walks }, today)
+          toast(
+            after.xp > before.xp
+              ? (after.level > before.level ? 'Level up · Level ' + after.level : 'Walk logged') +
+                  ' · +' +
+                  rewards.walk +
+                  ' XP'
+              : 'Walking updated',
+          )
         }}
       >
         <div className="form-body">
@@ -281,6 +292,7 @@ export function Summary({ day }: { day?: string }) {
             {log.workSeconds === undefined ? log.plan.level : clock(log.workSeconds) + ' main work'}
           </span>
         </div>
+        {!data.hold && <EarnedXP log={log} />}
         {award && (
           <div className="award">
             <Trophy size={20} />

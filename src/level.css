@@ -1,0 +1,411 @@
+/* Level, rank and daily quests */
+.level-strip,
+.xp-reward,
+.quest,
+.setup-return {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  color: #fff;
+}
+.level-strip {
+  background:
+    linear-gradient(100deg, color-mix(in srgb, var(--rank-color) 11%, transparent), transparent 44%),
+    #17171b;
+  border: 1px solid #303036;
+  border-radius: 14px;
+  gap: 16px;
+  padding: 12px 21px 12px 14px;
+}
+main > .level-strip {
+  margin-bottom: -14px;
+}
+section > .level-strip {
+  margin-bottom: 19px;
+}
+.crest {
+  display: grid;
+  position: relative;
+  place-items: center;
+  flex-shrink: 0;
+  width: 66px;
+  aspect-ratio: 86/66;
+  color: var(--rank-color);
+}
+.crest svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  stroke: none;
+  filter: drop-shadow(0 0 8px color-mix(in srgb, currentColor 18%, transparent));
+}
+.crest .display {
+  font-size: 23px;
+  color: white;
+  line-height: 1;
+  padding-right: 3px;
+  padding-bottom: 5px;
+}
+.level-main {
+  display: grid;
+  flex: 1;
+  gap: 8px;
+  min-width: 0;
+}
+.level-head,
+.quest-link,
+.rank-kicker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.level-head .display {
+  font-size: 20px;
+}
+.level-head > span,
+.rank-kicker {
+  font-size: 12px;
+  letter-spacing: 0.07em;
+  font-weight: 800;
+  color: var(--rank-color);
+  text-transform: uppercase;
+}
+.level-head b {
+  margin-left: auto;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.level-head small {
+  font-size: 13px;
+  color: #bdbdc6;
+}
+.xp-track {
+  display: block;
+  position: relative;
+  height: 7px;
+  width: 100%;
+  border-radius: 3px;
+  overflow: hidden;
+  background: #39393f;
+}
+.xp-track:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    99deg,
+    transparent 0 calc(10% - 2px),
+    #131316aa calc(10% - 2px) 10%
+  );
+}
+.xp-track i {
+  display: block;
+  height: 100%;
+  background: var(--rank-color);
+  transition: width 0.48s ease-out;
+}
+.quest-link {
+  font-size: 14px;
+  font-weight: 800;
+  gap: 4px;
+  margin-left: 10px;
+  border-left: 1px solid #38383e;
+  padding: 8px 0 8px 21px;
+}
+.setup-return {
+  font-size: 14px;
+  font-weight: 800;
+  gap: 10px;
+  min-height: 45px;
+  justify-content: center;
+  background: #221a1e;
+  border-radius: 9px;
+  margin-top: -12px;
+}
+.setup-return svg {
+  color: #ff897d;
+}
+.xp-status,
+.xp-reward {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 15px;
+  padding: 20px;
+  border-radius: 15px;
+  background:
+    linear-gradient(125deg, color-mix(in srgb, var(--rank-color) 14%, transparent), transparent 70%),
+    #202025;
+}
+.xp-status .crest {
+  width: 86px;
+}
+.xp-status .crest .display {
+  font-size: 30px;
+}
+.xp-status h3.display {
+  font-size: 31px;
+  margin-top: 3px;
+}
+.xp-status strong,
+.xp-reward strong {
+  color: #ffda93;
+  font-size: 16px;
+  text-align: right;
+}
+.xp-status strong small {
+  display: block;
+  font-size: 12px;
+}
+.xp-status .xp-track,
+.xp-status p,
+.xp-reward .xp-track {
+  grid-column: 1/-1;
+}
+.xp-status p {
+  font-size: 13px;
+  margin-top: -10px;
+}
+.quest {
+  gap: 12px;
+  border-radius: 11px;
+  background: #222228;
+  padding: 14px;
+  font-weight: 750;
+  font-size: 14px;
+}
+.quest b,
+.bonus {
+  font-size: 13px;
+  color: #ffcd7a;
+}
+.quest > svg:first-child {
+  color: var(--rank-color);
+}
+.quest > svg:last-child {
+  width: 17px;
+}
+.quest:disabled {
+  opacity: 1;
+}
+.quest-stamps,
+.rank-ladder {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.quest-stamps > div {
+  background: #26262b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 800;
+  border-radius: 8px;
+  min-height: 40px;
+  color: #cacad4;
+}
+.quest-stamps .earned {
+  background: #183028;
+  color: #6ae9af;
+}
+.rank-ladder > div {
+  display: grid;
+  justify-items: center;
+  padding: 12px 0 10px;
+  gap: 3px;
+  background: #202024;
+  border-radius: 12px;
+}
+.rank-ladder > div[aria-current] {
+  background: color-mix(in srgb, var(--rank-color) 16%, #17171a);
+  box-shadow: inset 0 0 0 1px var(--rank-color);
+}
+.rank-ladder > div.locked .crest {
+  filter: grayscale(0.6);
+  opacity: 0.58;
+}
+.rank-ladder > div > span:not(.crest) {
+  font-weight: 800;
+  font-size: 14px;
+}
+.rank-ladder small {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: #c4c4ce;
+}
+.xp-reward {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 12px;
+  padding: 17px;
+  text-align: left;
+}
+.xp-reward .display:not(.crest .display) {
+  font-size: 25px;
+  margin-top: 3px;
+}
+.xp-reward .rank-kicker {
+  font-size: 11px;
+  gap: 4px;
+  line-height: 1.3;
+}
+.xp-reward.promoted .crest {
+  animation: rank-pop 0.55s cubic-bezier(0.28, 0.96, 0.45, 1.42);
+}
+@keyframes rank-pop {
+  from {
+    opacity: 0.1;
+    transform: scale(0.62) translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (max-width: 820px) {
+  .level-strip {
+    padding: 10px 12px;
+    gap: 11px;
+  }
+  main > .level-strip {
+    margin-bottom: -10px;
+  }
+  .level-strip .crest {
+    width: 54px;
+  }
+  .level-strip .crest .display {
+    font-size: 19px;
+    padding-bottom: 4px;
+  }
+  .level-head {
+    gap: 7px;
+  }
+  .level-head .display {
+    font-size: 17px;
+  }
+  .level-head > span {
+    font-size: 10px;
+  }
+  .level-head b,
+  .level-head small {
+    font-size: 12px;
+  }
+  .level-main {
+    gap: 7px;
+  }
+  .quest-link {
+    gap: 1px;
+    font-size: 12px;
+    padding-left: 10px;
+    margin: 0;
+  }
+  .xp-track {
+    height: 6px;
+  }
+  .xp-status {
+    padding: 15px;
+    gap: 13px;
+  }
+  .xp-reward {
+    gap: 9px;
+    padding: 13px;
+  }
+  .xp-reward .crest {
+    width: 60px;
+  }
+  .xp-reward .rank-kicker {
+    font-size: 10px;
+  }
+  .xp-status .crest {
+    width: 75px;
+  }
+  .xp-status strong,
+  .xp-reward strong {
+    font-size: 15px;
+  }
+  .xp-status h3.display {
+    font-size: 26px;
+  }
+  .xp-status .crest .display {
+    font-size: 26px;
+  }
+  .quest {
+    padding: 13px 12px;
+    gap: 9px;
+  }
+}
+@media (max-width: 368px) {
+  .level-strip {
+    padding: 9px 8px;
+    gap: 7px;
+  }
+  .level-strip .crest {
+    width: 46px;
+  }
+  .level-strip .crest .display {
+    font-size: 16px;
+  }
+  .level-head {
+    gap: 5px;
+  }
+  .level-head .display {
+    font-size: 15px;
+  }
+  .level-head b,
+  .level-head small {
+    font-size: 11px;
+  }
+  .level-head > span {
+    display: none;
+  }
+  .quest-link {
+    font-size: 11px;
+    padding-left: 7px;
+  }
+  .xp-status {
+    padding: 12px;
+    gap: 9px;
+  }
+  .xp-status .crest {
+    width: 60px;
+  }
+  .xp-status .crest .display {
+    font-size: 21px;
+  }
+  .xp-status h3.display,
+  .xp-reward .display:not(.crest .display) {
+    font-size: 22px;
+  }
+  .quest {
+    font-size: 13px;
+    gap: 7px;
+  }
+  .quest b,
+  .bonus {
+    font-size: 12px;
+  }
+  .xp-reward strong {
+    font-size: 14px;
+  }
+  .xp-reward .crest {
+    width: 46px;
+  }
+  .xp-reward .crest .display {
+    font-size: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .setup-content,
+  .xp-reward.promoted .crest {
+    animation: none;
+  }
+  .xp-track i,
+  .build-pick img {
+    transition: none;
+  }
+}

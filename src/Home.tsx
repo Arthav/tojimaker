@@ -19,6 +19,7 @@ import { Heading, Meta, useApp } from './ui'
 import { Week } from './Workouts'
 import { ProgramCard } from './Program'
 import { LearnButton } from './Guide'
+import { LevelStrip } from './Level'
 
 function Hero({ items }: { items: Workout[] }) {
   const {
@@ -244,13 +245,31 @@ function CheckIn() {
   )
 }
 export default function Home() {
-  const { data, today } = useApp()
+  const { data, today, update } = useApp()
   const complete = data.history.find((log) => log.day === today && log.complete)
   const first = complete?.plan.id ?? scheduledFor(data, today)
   const items = Array.from(new Set<Workout>([first, 'ignition', 'rush', 'forge'])).slice(0, 3)
   return (
     <>
+      <LevelStrip />
       <Hero key={items.join('-') + data.profile.build} items={items} />
+      {!data.profile.configured &&
+        data.skippedIntro &&
+        !data.active &&
+        !data.hold &&
+        !data.history.length && (
+          <button
+            className="setup-return"
+            onClick={() => {
+              update({ skippedIntro: undefined })
+              window.scrollTo(0, 0)
+            }}
+          >
+            <SlidersHorizontal size={18} />
+            Set up my plan
+            <ChevronRight size={18} />
+          </button>
+        )}
       <div className="dashboard">
         <Targets />
         <LearnButton />

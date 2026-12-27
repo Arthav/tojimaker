@@ -10,6 +10,7 @@ const snapshot = (page: Page) =>
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
+  await click(page, 'Explore first')
   await expect(page.getByRole('heading', { name: 'Full Body Ignition' })).toBeVisible()
 })
 async function startSession(page: Page) {
@@ -177,6 +178,8 @@ test('workout discovery, bookmarks, backup validation, reset, and restore', asyn
   const download = await downloading
   await click(page, 'Delete data')
   await click(page, 'Delete all data')
+  await click(page, 'Explore first')
+  await click(page, 'Saved')
   await expect(page.locator('.workout')).toHaveCount(0)
   await click(page, 'Profile and settings')
   await page
@@ -228,5 +231,6 @@ test('responsive layouts and simulated system insets keep navigation and workout
     await click(page, 'Discard session')
     await page.evaluate((key) => localStorage.removeItem(key), storageKey)
     await page.reload()
+    await click(page, 'Explore first')
   }
 })

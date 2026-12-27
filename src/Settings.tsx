@@ -1,12 +1,26 @@
 import { useRef, useState } from 'react'
-import { ChevronRight, Download, ExternalLink, HeartPulse, Trash2, Upload } from 'lucide-react'
+import {
+  ChevronRight,
+  Download,
+  ExternalLink,
+  HeartPulse,
+  Trash2,
+  Upload,
+  ListChecks,
+} from 'lucide-react'
 import { workoutName } from './catalog'
 import { adaptation, makePlan, minutes, recoveryMessage, scheduledFor } from './engine'
 import { fresh, schema, type Data } from './model'
 import { AdjustPlanButton, ProfileSummary } from './Profile'
 import { SheetFrame, useApp } from './ui'
 
-export function Settings({ replace }: { replace: (data: Data) => boolean }) {
+export function Settings({
+  replace,
+  restoreOnly = false,
+}: {
+  replace: (data: Data) => boolean
+  restoreOnly?: boolean
+}) {
   const { data, open, toast, today } = useApp()
   const [pending, setPending] = useState<Data | 'erase' | null>(null)
   const [error, setError] = useState('')
@@ -29,7 +43,7 @@ export function Settings({ replace }: { replace: (data: Data) => boolean }) {
     }
   }
   return (
-    <SheetFrame title="Profile & data">
+    <SheetFrame title={restoreOnly ? 'Import backup' : 'Profile & data'}>
       <div className="form-body">
         {pending ? (
           <>
@@ -77,11 +91,39 @@ export function Settings({ replace }: { replace: (data: Data) => boolean }) {
               Cancel
             </button>
           </>
+        ) : restoreOnly ? (
+          <div className="stack">
+            <p>Choose your TojiMaker JSON backup to restore your saved plan, XP and journal.</p>
+            <button className="primary" onClick={() => file.current?.click()}>
+              Choose backup
+            </button>
+            <input
+              ref={file}
+              type="file"
+              hidden
+              accept=".json,application/json"
+              onChange={(e) => {
+                if (e.target.files?.[0]) void read(e.target.files[0])
+                e.target.value = ''
+              }}
+            />
+            {error && (
+              <p className="error" role="alert">
+                {error}
+              </p>
+            )}
+          </div>
         ) : (
           <>
             <ProfileSummary />
             <div className="list">
               <AdjustPlanButton />
+              {!data.active && !data.hold && (
+                <button className="option" onClick={() => open({ kind: 'setup' })}>
+                  <ListChecks />
+                  Guided setup
+                </button>
+              )}
               <button className="option" onClick={() => open({ kind: 'safety' })}>
                 <HeartPulse />
                 Training safety

@@ -1,6 +1,6 @@
 # TojiMaker
 
-A mobile-first fitness web app for adults. The interface, training rules, exercise cues, journal, artwork and fonts run locally in the browser. Choose **Personalize** to set up a plan, or tap **Start workout** to do it before the first session.
+A mobile-first fitness web app for adults. The first visit asks about training goals, current ability, equipment, movement limits and preferred schedule. Review the first workout before saving. Choose **Explore first** to defer setup or **Import backup** to move existing progress. Returning users can open **Profile & data → Guided setup** between sessions.
 
 [Phone preview](docs/phone.png) · [Desktop preview](docs/desktop.png) · [Workout library](docs/library.png)
 
@@ -43,6 +43,24 @@ Localhost, previews and the public site each have separate browser storage. Open
 - Choose a 4-, 8- or 12-week program. Each completed training day counts once. Rest and missed days never advance the phase. Comfortable progress can add five seconds of work per minute within limits. Partial, lighter, swapped and recovery sessions never raise the pace. Set an optional walking goal and review the weekly totals in **Progress**.
 - Weight entries support kg and lb. The chart, goal distance and weekly averages use actual entries. Weight does not determine fitness. The food diary uses manually entered calories and optional protein. Water is tracked in ml. The app does not prescribe calorie deficits or target weights.
 
+## Levels and quests
+
+<p>
+  <img src="docs/onboarding.png" width="30%" alt="First visit with three training goals">
+  <img src="docs/level-up.png" width="30%" alt="First workout reaching level 2">
+  <img src="docs/quests.png" width="30%" alt="Daily quests and rank progress">
+</p>
+
+Open the rank badge on Home or Progress for daily quests and rank milestones. Player level is independent of exercise difficulty. The app calculates XP from saved dates in the local journal, including older backups. Reopening a summary, restoring the same history or changing the duration of a walk never stacks rewards.
+
+| Activity | XP |
+| --- | --- |
+| First completed session on a date, including lighter or recovery sessions | 100 |
+| First walk recorded for a date | 20 |
+| Every third distinct workout day | 50 extra |
+
+Level 1 takes 100 XP. Each next level costs 25 XP more, with excess carrying over. Ranks E, D, C, B, A and S unlock at levels 1, 4, 8, 12, 18 and 25. Leveling continues beyond S. Missed days never reset XP. Partial workouts, pain reports, weigh-ins and food logs earn no XP. Removing a walk also removes the XP associated with that date.
+
 ## Storage and safety
 
 This is a single-profile app for each browser and site origin. There are no accounts, cloud backups, analytics or health-data API calls. The journal and session state use local storage. Other people with access to the browser profile can read them. Clearing site data or closing a private browsing session can erase progress. In **Profile & data** users can export, import or delete their data. Exported JSON is unencrypted, so keep it private. Restoring a backup replaces the current profile and journal.
@@ -77,6 +95,8 @@ Run `node scripts/clips.mjs review` to inspect pose sheets in `.review/poses`. T
 | [src/engine.ts](src/engine.ts) | Plan selection, timekeeping, adaptation and journal calculations |
 | [src/model.ts](src/model.ts) | Local data, versioning and import validation |
 | [src/Profile.tsx](src/Profile.tsx) | Body and training preferences |
+| [src/Onboarding.tsx](src/Onboarding.tsx), [src/journey.css](src/journey.css) | First-open questions and personalized preview |
+| [src/experience.ts](src/experience.ts), [src/Level.tsx](src/Level.tsx), [src/level.css](src/level.css) | Experience calculation, quest status, rank and level rewards |
 | [src/Session.tsx](src/Session.tsx), [src/Guide.tsx](src/Guide.tsx), [src/coaching.ts](src/coaching.ts) | Player, demos, cues and substitutions |
 | [src/Feedback.tsx](src/Feedback.tsx), [src/Program.tsx](src/Program.tsx) | Feedback, walking, program progress and workout summary |
 | [src/Home.tsx](src/Home.tsx) | Dashboard and build selection |

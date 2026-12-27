@@ -7,8 +7,9 @@ const button = (p: Page, name: string) => p.getByRole('button', { name, exact: t
 const click = (p: Page, name: string) => button(p, name).click()
 const snapshot = (p: Page): Promise<Data> =>
   p.evaluate((k) => JSON.parse(localStorage.getItem(k)!), storageKey)
-async function configure(p: Page) {
+async function configure(p: Page, firstVisit = true) {
   await p.goto('/')
+  if (firstVisit) await click(p, 'Explore first')
   await click(p, 'Start workout')
   await click(p, 'Continue')
   await click(p, '15 min')
@@ -24,6 +25,7 @@ test('all 35 illustrated loops play without a connection and support seeking and
   await page.reload()
   await context.setOffline(true)
   await page.reload()
+  await click(page, 'Explore first')
   await page.locator('.learn-link').click()
   await expect(page.locator('.drill-grid button')).toHaveCount(35)
   const search = page.getByRole('searchbox')
@@ -193,11 +195,12 @@ test('walks, lighter intervals, program length and movement feedback survive rel
   page,
 }) => {
   await page.goto('/')
+  await click(page, 'Explore first')
   await page.locator('.walk-link').click()
   await click(page, '60 min')
   await page.getByLabel('Total walking minutes for this date').fill('13')
   await click(page, 'Save walking')
-  await configure(page)
+  await configure(page, false)
   await click(page, '8 weeks')
   await click(page, 'Review session')
   await click(page, 'Lighter')
@@ -241,6 +244,7 @@ test('the full 25 minute beginner session keeps its summary after another partia
   test.setTimeout(180000)
   await page.clock.install()
   await page.goto('/')
+  await click(page, 'Explore first')
   await click(page, 'Start workout')
   await click(page, 'Continue')
   await click(page, 'Review session')

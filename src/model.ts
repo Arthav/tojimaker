@@ -100,6 +100,7 @@ const entry = z.object({
 export const schema = z
   .object({
     version: z.literal(1),
+    skippedIntro: z.literal(true).optional(),
     profile,
     adjustment,
     hold: z.boolean(),

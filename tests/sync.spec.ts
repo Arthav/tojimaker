@@ -5,6 +5,7 @@ import { localDay } from '../src/dates'
 
 test('changes made in another tab are visible before any later writes', async ({ page, context }) => {
   await page.goto('/')
+  await page.getByRole('button', { name: 'Explore first' }).click()
   const other = await context.newPage()
   await other.goto('/')
   await other.locator('.check-row.water').click()
@@ -59,6 +60,7 @@ test('move a full v1 backup to a new site without changing the original', async 
   const url = new URL(baseURL!)
   url.port = String(Number(url.port) + 1)
   await target.goto(url.toString())
+  await target.getByRole('button', { name: 'Explore first' }).click()
   await expect(target.getByRole('button', { name: 'Start workout' })).toBeVisible()
   await target.getByRole('button', { name: 'Profile and settings' }).click()
   await target.locator('input[type=file]').setInputFiles(path)
@@ -76,6 +78,7 @@ test('failed backup writes keep the previous data and never report a successful 
   page,
 }) => {
   await page.goto('/')
+  await page.getByRole('button', { name: 'Explore first' }).click()
   await page.locator('.check-row.water').click()
   await page.getByRole('button', { name: 'Add water' }).click()
   await expect(page.locator('.check-row.water')).toContainText('250 ml')
