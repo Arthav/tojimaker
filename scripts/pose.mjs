@@ -21,6 +21,14 @@ export const durations = {
   prep: 3.6,
   warm: 3.8,
   cool: 2.5,
+  chestStretch: 5,
+  backStretch: 5,
+  shoulderStretch: 5,
+  sideStretch: 5,
+  quadStretch: 5,
+  hamStretch: 5,
+  calfStretch: 5,
+  hipStretch: 5,
   sit: 4.2,
   squat: 3.6,
   pulse: 5.2,
@@ -104,7 +112,62 @@ export function pose(m, t) {
     leg(a, ankle, add(mix(a, ankle, 0.5), s * 2, -1), 0, s)
   }
   const rail = ['calf', 'lift', 'kick', 'balance'].includes(m)
-  if (rail) {
+  // These are held poses. Only breathing moves during the timer, and the player
+  // mirrors the demonstration when the second side begins.
+  if (m === 'hipStretch') {
+    p.floor = true
+    body([10, 184], -90, -90)
+    const knee = [-15, 151 - breath]
+    leg([10, 184], [64, 192], joint([10, 184], [64, 192], 42, 1))
+    leg([10, 184], [25, 152 - breath], knee, -70)
+    both((s) => {
+      const a = add(p.shoulder, s * 2, s)
+      const grip = add(knee, 10 + s * 2, 16)
+      arm(a, grip, joint(a, grip, 27, -1), 'grip')
+    })
+  } else if (m === 'quadStretch') {
+    p.prop = 'wall'
+    body([-4, 110], -1, 0)
+    leg([-3, 110], [0, 192])
+    leg([-6, 110], [-30, 115], [-10, 151], 114)
+    arm(add(p.shoulder, 2, 1), [42.5, 73], null, 'wall')
+    arm(add(p.shoulder, -3, 2), [-29, 110], null, 'grip', -1)
+  } else if (m === 'calfStretch') {
+    p.prop = 'wall'
+    p.offset = 5
+    body([-15, 121], 16, 8)
+    leg([-16, 121], [-58, 192], [-37, 156])
+    leg([-12, 121], [10, 192])
+    both((s) => arm(add(p.shoulder, s * 2, s), [42.5, 74 + s * 5], null, 'wall'))
+  } else if (m === 'hamStretch') {
+    body([-13, 117], 26, 21)
+    leg([-15, 117], [-8, 192])
+    leg([-11, 117], [26, 189], [8, 153], -30)
+    both((s) => {
+      const a = add(p.shoulder, 2 * s, s)
+      arm(a, [2 + 5 * s, 124 + s * 2], null, 'open', -1)
+    })
+  } else if (m === 'backStretch') {
+    body([-18, 110], 5, 10)
+    both((s) => {
+      leg(add(p.hip, -s * 2, s), foot(s, -18))
+      const a = add(p.shoulder, 3 - s * 2, s)
+      arm(a, [41, 70 + s * 2], [15, 68 + s * 2 + breath], 'open')
+    })
+  } else if (['chestStretch', 'shoulderStretch', 'sideStretch'].includes(m)) {
+    p.front = true
+    const bend = m === 'sideStretch' ? 15 : 0
+    body([0, 110], bend, bend)
+    both((s) => {
+      frontLegs(s, [s * 17, 192])
+      const a = add(p.shoulder, 18 * s, 1 + (m === 'sideStretch' ? 5 * s : 0))
+      if (m === 'chestStretch') arm(a, add(a, 26 * s, -21 - breath), add(a, 26 * s, 6 - breath), 'open')
+      else if (m === 'shoulderStretch') {
+        if (s === -1) arm(a, [32, 70], [7, 73], 'open')
+        else arm(a, [6, 76], [25, 94], 'grip')
+      } else arm(a, add(a, s < 0 ? -13 : 0, 51), add(a, s < 0 ? -10 : 5, 25), 'open')
+    })
+  } else if (rail) {
     p.front = m === 'lift'
     const rise = m === 'calf' ? 8 * w : 0
     body([p.front ? -side * 5 * step : -11, 110 - rise], 0)

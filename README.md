@@ -2,9 +2,9 @@
 
 A mobile-first fitness web app for adults. Choose a build to set your training focus. **Switch artwork** changes your character without changing the workout. The arena takes on your build’s color, and Home shows the character and outfit you’ve equipped. The opening is silent and respects reduced motion.
 
-First-time setup has five screens. Choose a build, a starting point, a training focus, equipment and movement limits, then a weekly schedule. **Returning** starts you with shorter intervals after a break. **Keep it varied** follows your build’s usual rotation. Choose a particular focus to train it first and every third scheduled session after that. Your player name is optional.
+First-time setup has five screens. Choose a build, a starting point, a training focus, equipment and movement limits, then a weekly schedule. **Returning** starts you with easier strength targets and shorter intervals after a break. **Keep it varied** follows your build’s usual rotation. Choose a particular focus to train it first and every third scheduled session after that. Your player name is optional.
 
-Review your actual first workout, including exercises, time, equipment and rest intervals. Use **Back** to change an answer before saving. **Adjust individual movements**, program length and **Track weight** are optional. Unsaved weight entries clear on refresh. See [the research behind setup](docs/onboarding-research.md).
+Review your actual first workout, including exercises, sets, reps, time, equipment and rest intervals. Use **Back** to change an answer before saving. **Adjust individual movements**, program length and **Track weight** are optional. Unsaved weight entries clear on refresh. See [the research behind setup](docs/onboarding-research.md).
 
 Choose **Import backup** to move existing progress or **Explore first** to browse. Until you save a plan, setup reopens when you return. You can dismiss it and use **Personalize myself** at the top of Home later. **Set up & start** asks four questions before you review your session. Choose **All plan settings** there for the full setup. After saving, use **Personalize myself** to edit your plan or **Profile & data → Guided setup** to repeat the questions between sessions.
 
@@ -13,9 +13,9 @@ On **Home**, start or resume today's workout at the top. The daily quest preview
 [Opening screen](docs/awakening.png) · [Training focus](docs/focus.png) · [Plan preview](docs/onboarding.png) · [Phone preview](docs/phone.png) · [Desktop preview](docs/desktop.png) · [Workout library](docs/library.png)
 
 <p>
-  <img src="docs/guide.png" width="30%" alt="Searchable illustrated exercise guide">
-  <img src="docs/workout.png" width="30%" alt="Timed chair stand with instructions">
-  <img src="docs/rest.png" width="30%" alt="Wall push-up preview during rest">
+  <img src="docs/strength-plan.png" width="30%" alt="Personalized sets and reps before a workout">
+  <img src="docs/strength-log.png" width="30%" alt="Goblet squat with the last result and editable reps and weight">
+  <img src="docs/strength-rest.png" width="30%" alt="Automatic rest with the next set and weight">
 </p>
 
 ## Run locally
@@ -45,11 +45,14 @@ Localhost, previews and the public site each have separate browser storage. Open
 
 - Lean emphasizes conditioning, Athletic alternates strength and conditioning, and Power prioritizes resistance work. These are training preferences. The art illustrates the three choices and does not predict a physical result.
 - The initial routine uses the selected build, current ability, upper and lower movement limits, equipment and standing-only or no-squat preferences. Pick 1–6 training days and 15–30 minutes. Days off offer an optional recovery routine.
-- Choose **Exercise guide** to search all 40 demonstrations or open a workout and tap a movement. Cards share lightweight previews. While a video loads, a still of that movement and written instructions remain visible. **Retry demo** reloads a failed clip in place. Each silent clip has replay, scrubbing, half speed and a form check. Reduced motion waits for a tap to play.
+- Choose **Exercise guide** to search all 48 demonstrations or open a workout and tap a movement. Cards share lightweight previews. While a video loads, a still of that movement and written instructions remain visible. **Retry demo** reloads a failed clip in place. Each silent clip has replay, scrubbing, half speed and a form check. Reduced motion waits for a tap to play.
 - **Adjust today only** lets you shorten a session or leave the dumbbells out. These changes keep your normal plan and cannot increase your next workout’s pace.
-- Review equipment, movement limits and safety before starting. Choose the planned session, a lighter session or a rest day. A five-second countdown leads into three warm-up movements, a circuit of five moves and a cooldown. Each work and rest pair lasts one minute. Rest shows the next move. Practice and swaps pause the timer. Switching away also pauses it. Reopen an unfinished session from Home.
-- Completion requires the full timed main exercises. Skipping rest is fine. Partials preserve notes and active time without earning a streak. Reps and resistance are optional. A flagged movement is substituted in future plans until restored in **Personalize myself**. Reporting pain holds the plan for review.
-- Choose a 4-, 8- or 12-week program. Each completed training day counts once. Rest and missed days never advance the phase. Comfortable progress can add five seconds of work per minute within limits. Partial, lighter, swapped and recovery sessions never raise the pace. Set an optional walking goal and review the weekly totals in **Progress**.
+- Review the plan and equipment, then choose a planned session, a lighter session or a rest day. Expand **Warm-up** and **Cooldown** to see the demos. Six minutes of gradual movement lead into the workout. Afterward, take four minutes to slow down and stretch three areas trained that day. A side change has its own timer. Pause for more time, or skip a movement that feels uncomfortable.
+- **Circuits** cycle through each move once per round. Bodyweight and core workouts use this format, with timed holds and logged reps. **Straight sets** group the sets of each exercise in dumbbell strength workouts. Your current equipment, ability and movement limits determine the format automatically.
+- Adjust your actual reps and tap **Log set**. Log the weight of one dumbbell and count alternating reps per side. Rest starts automatically. Skip rest or add 30 seconds as needed. The next rep-based set waits for input. Practice, swaps and switching away pause the workout. Reopen an unfinished session from Home.
+- **Progression** uses each exercise’s most recent sets. Two sets of 8 at the same load can earn a target of 9. Results of 12 and 7 against a target of 8 keep that target. Two comfortable days with every set at 12 at the same weight can earn a small, optional increase. Review and correct individual sets before saving feedback. See the [app comparisons, evidence and exact rules](docs/strength-research.md).
+- **Cardio** uses timed circuits. **Recovery** is a single guided mobility sequence. In mixed workouts, holds and conditioning stay timed. Complete every main set or interval for credit. You can skip rest. Partial sessions keep their entries and notes. A flagged movement is replaced until restored in **Personalize myself**. Pain pauses the plan for review.
+- Choose a 4-, 8- or 12-week program. Each completed training day counts once. Rest and missed days never advance the phase. Partial, lighter, swapped and recovery sessions never trigger increases. Set an optional walking goal and review the weekly totals in **Progress**.
 - Weight entries support kg and lb. The chart, goal distance and weekly averages use actual entries. Weight does not determine fitness. The food diary uses manually entered calories and optional protein. Water is tracked in ml. The app does not prescribe calorie deficits or target weights.
 
 ## Levels and quests
@@ -86,7 +89,7 @@ Level 1 takes 100 XP. Each next level costs 25 XP more, with excess carrying ove
 
 Log an optional practice set when marking a skill or return later to log another set. Practice stays separate from workout credit, XP, difficulty and streaks. Plan changes preserve previous milestones.
 
-Open **Personal records** in Skills or Progress for the monthly report, exercise charts and set history. Your first result sets a baseline. A higher rep count at the same resistance or a heavier weight at the same reps earns a record. The workout interval must also match. Log seconds for holds. Practice has its own comparisons. Partial sessions, pain reports, unmeasured holds and dumbbell sets missing reps or weight are excluded. Resistance comparisons use tenths of a pound so a switch between 5 kg and 11 lb keeps the same history.
+Open **Personal records** in Skills or Progress for the monthly report, exercise charts and set history. Your first result sets a baseline. A higher rep count at the same resistance or a heavier weight at the same reps earns a record. Strength records compare the best matching set from each session. Timed circuits still require matching intervals. Practice has its own comparisons. Partial sessions, pain reports, unmeasured holds and dumbbell sets missing reps or weight are excluded. Resistance comparisons use tenths of a pound so a switch between 5 kg and 11 lb keeps the same history.
 
 Tap the character in Skills or open **Level & quests → Character evolution**. Rank E starts with Starter. D unlocks Training kit, C unlocks Night runner, B unlocks Storm aura, A unlocks Vanguard and S unlocks Eclipse. Auto-equip is on initially. Equipping an older look pins it until you enable auto-equip again. All six characters have their own portraits. Reduced motion disables the animated effects.
 
@@ -110,7 +113,7 @@ npm run build
 npm run test:e2e
 ```
 
-The browser suite serves the built project on local ports 4193 and 4194 and launches silent headless Chrome. Chrome must be installed. It checks profile choices, full and partial workouts, swaps, holds, all 40 videos offline, seeking, skill progression, records, rank unlocks, sound cues, local data and backup transfers, tab synchronization, screen widths from 320 to 1440 pixels, simulated phone insets and automated accessibility rules. Mobile layouts are simulated in Chromium. Voice and vibration are mocked during the cue test. Interface sounds use the real Web Audio API with browser output muted.
+The browser suite serves the built project on local ports 4193 and 4194 and launches silent headless Chrome. Chrome must be installed. It checks profile choices, full and partial workouts, swaps, holds, all 48 videos offline, seeking, skill progression, records, rank unlocks, sound cues, local data and backup transfers, tab synchronization, screen widths from 320 to 1440 pixels, simulated phone insets and automated accessibility rules. Mobile layouts are simulated in Chromium. Voice and vibration are mocked during the cue test. Interface sounds use the real Web Audio API with browser output muted.
 
 ## Rebuild the demonstrations
 
@@ -128,6 +131,7 @@ The new form cues draw on the [ACE pull-up guide](https://www.acefitness.org/res
 | --- | --- |
 | [src/catalog.ts](src/catalog.ts) | Exercise instructions, movements, workout templates and rotations |
 | [src/engine.ts](src/engine.ts) | Plan selection, timekeeping, adaptation and journal calculations |
+| [src/strength.ts](src/strength.ts), [src/SetControls.tsx](src/SetControls.tsx) | Exercise targets, set logging, rest and progression from actual performance |
 | [src/model.ts](src/model.ts) | Local data, versioning and import validation |
 | [src/Profile.tsx](src/Profile.tsx) | Body and training preferences |
 | [src/SetupQuestion.tsx](src/SetupQuestion.tsx), [src/setupDraft.ts](src/setupDraft.ts) | Shared setup questions, progress, navigation and draft storage |

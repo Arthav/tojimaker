@@ -1,6 +1,6 @@
-import { continueThrough, toSchedule } from './setup'
+import { finishIgnition, continueThrough, toSchedule } from './setup'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { advance, begin, finish, makePlan, sequence } from '../src/engine'
+import { advance, begin, finish, timedPlan, sequence } from '../src/engine'
 import { fresh, storageKey } from '../src/model'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
@@ -24,9 +24,7 @@ test('rating Sunday on Tuesday keeps the original workout date and Tuesday’s c
   await tap(page, 'Start workout')
   await tap(page, 'Start session')
   await tap(page, 'Start now')
-  // Finish the warm-up and all five timed exercises, then finish during cooldown.
-  await page.clock.runFor(662_000)
-  await tap(page, 'Finish')
+  await finishIgnition(page)
   await tap(page, 'Close')
   await tab(page, 'Progress')
   const pending = page.getByRole('button', { name: /Feedback pending/ })
@@ -58,7 +56,7 @@ test('previewing a build and switching back preserves earned days and the rotati
   const sunday = '2026-12-27'
   const saved = fresh(sunday)
   saved.profile.configured = true
-  const plan = makePlan('ignition', saved.profile, 0)
+  const plan = timedPlan('ignition', saved.profile, 0)
   Object.assign(saved, finish(saved, advance(begin(plan), sequence(plan), 1500), sunday, 'right', ''))
   await page.goto('/')
   await page.evaluate(
@@ -224,7 +222,7 @@ test('Explore first offers one short setup and the same beginner workout as guid
   await tap(page, 'Review session')
   await expect(page.getByRole('dialog')).toHaveAccessibleName('Before you start')
   await expect(page.locator('.ready')).toContainText('Standing only · No squats or lunges')
-  await expect(page.locator('.ready')).toContainText('15 min · 1 round')
+  await expect(page.locator('.ready')).toContainText('15 min · Circuit · 2 rounds · 3 moves')
   await tap(page, 'Close')
   await page.reload()
   await expect(button(page, 'Start workout')).toBeVisible()
@@ -252,7 +250,7 @@ test('the two pause controls visibly name what stops and rest leads the preview'
   await expect(timer).toHaveText(paused)
   for (let i = 0; i < 3; i++) await tap(page, 'Skip')
   await tap(page, 'Resume')
-  await tap(page, 'Skip move')
+  await tap(page, 'Skip set')
   await expect(page.getByRole('heading', { name: 'Rest', exact: true })).toBeInViewport()
   await expect(page.locator('.clock-row')).toContainText('Up next · Wall push-up')
   await expect(page.locator('video')).toHaveAttribute('src', '/demos/wall.mp4')

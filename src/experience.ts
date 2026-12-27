@@ -1,5 +1,5 @@
 import { portrait, type Build } from './catalog'
-import type { Data, Log } from './model'
+import { hasSetEvidence, type Data, type Log } from './model'
 
 export const ranks = [
   { letter: 'E', at: 1, tint: '#ff765f' },
@@ -67,6 +67,13 @@ export type Gain = NonNullable<ReturnType<typeof xpGain>>
 
 // Use the same completion checks for XP, exercise history and personal records.
 export function eligible(log: Log, today: string) {
+  if (log.plan.targets)
+    return (
+      log.day <= today &&
+      log.complete &&
+      log.rating !== 'pain' &&
+      hasSetEvidence(log.plan, log.sets, log.swapped)
+    )
   const required = log.plan.work * log.plan.exercises.length * log.plan.rounds
   return (
     log.day <= today &&

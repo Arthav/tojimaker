@@ -347,7 +347,7 @@ export function SetupQuestion({
             })
           }}
           description={(choice) =>
-            choice === 'Returning' ? 'Back after a break. Shorter intervals.' : ability[choice]
+            choice === 'Returning' ? 'Back after a break. Easier targets.' : ability[choice]
           }
         />
       )

@@ -17,7 +17,7 @@ async function configure(p: Page, firstVisit = true) {
   await click(p, '15 min')
 }
 
-test('all 40 illustrated loops play without a connection and support seeking and slow practice', async ({
+test('all 48 illustrated loops play without a connection and support seeking and slow practice', async ({
   page,
   context,
 }) => {
@@ -29,7 +29,7 @@ test('all 40 illustrated loops play without a connection and support seeking and
   await page.reload()
   await click(page, 'Explore first')
   await click(page, 'Exercise guide')
-  await expect(page.locator('.drill-grid button')).toHaveCount(40)
+  await expect(page.locator('.drill-grid button')).toHaveCount(48)
   const search = page.getByRole('searchbox')
   await search.fill('Glute bridge')
   await expect(page.locator('.drill-grid button')).toHaveCount(1)
@@ -114,9 +114,9 @@ test('tapping through every stage earns no streak, interval boost or completion 
   await click(page, 'Pause workout')
   await click(page, 'Start now')
   for (let i = 0; i < 3; i++) await click(page, 'Skip')
-  for (let i = 0; i < 5; i++) {
-    await click(page, 'Skip move')
-    await click(page, 'Skip rest')
+  for (let i = 0; i < 6; i++) {
+    await click(page, 'Skip set')
+    if (i < 5) await click(page, 'Skip rest')
   }
   await click(page, 'Finish')
   await expect(page.getByText(/Partial session ·/)).toBeVisible()
@@ -155,8 +155,9 @@ test('prep, pause to practice, rest preview, swaps and opt-in transition cues', 
   await configure(page)
   await continueThrough(page, 'Session length', 'Training days')
   await click(page, 'Review session')
-  await expect(page.locator('.practice-list button')).toHaveCount(9)
-  await page.locator('.practice-list button').first().click()
+  await expect(page.locator('.practice-list button')).toHaveCount(10)
+  await expect(page.locator('.practice-list > button')).toHaveCount(3)
+  await page.locator('.practice-list > button').first().click()
   await click(page, 'Done practicing')
   expect((await snapshot(page)).active).toBeNull()
   await click(page, 'Voice off')
@@ -176,7 +177,10 @@ test('prep, pause to practice, rest preview, swaps and opt-in transition cues', 
   await expect(button(page, 'Resume')).toBeVisible()
   expect((await snapshot(page)).active?.left).toBe(paused.active?.left)
   await click(page, 'Resume')
-  await page.clock.runFor((paused.active!.left + 1) * 1000)
+  await page.clock.runFor(26_000)
+  expect((await snapshot(page)).active?.elapsed).toBeGreaterThan(paused.active!.elapsed)
+  expect((await snapshot(page)).active?.index).toBe(paused.active!.index)
+  await click(page, 'Log set')
   await expect(page.locator('.clock-row h3')).toHaveText('Rest')
   await expect(page.locator('.clock-row .over')).toHaveText('Up next · Wall push-up')
   await expect(page.locator('video')).toHaveAttribute('src', '/demos/wall.mp4')
@@ -198,9 +202,7 @@ test('prep, pause to practice, rest preview, swaps and opt-in transition cues', 
   await expect(page.locator('video')).toHaveAttribute('src', '/demos/slide.mp4')
 })
 
-test('walks, lighter intervals, program length and movement feedback survive reload', async ({
-  page,
-}) => {
+test('walks, lighter sets, program length and movement feedback survive reload', async ({ page }) => {
   await page.goto('/')
   await click(page, 'Explore first')
   await page.locator('.walk-link').click()
@@ -214,24 +216,28 @@ test('walks, lighter intervals, program length and movement feedback survive rel
   await click(page, 'Lighter')
   await page.getByRole('dialog').getByRole('button', { name: 'Training safety' }).click()
   await click(page, 'Back')
-  await expect(page.locator('.ready')).toContainText('20s work / 40s rest')
+  await expect(page.locator('.ready')).toContainText('2 rounds')
+  await expect(page.locator('.practice-list > button').first()).toContainText('6 reps')
   await click(page, 'Start session')
+  await click(page, 'Start now')
+  for (let i = 0; i < 3; i++) await click(page, 'Skip')
+  await page.getByLabel('Reps completed').fill('8')
+  await click(page, 'Log set')
   await click(page, 'End workout')
   await click(page, 'Finish & give feedback')
   await click(page, 'Too hard')
   await page.getByRole('combobox').selectOption('sit')
-  await page.getByText('Record reps and weight').click()
-  await page.getByLabel('Chair stand reps').fill('8')
-  await page.getByLabel('Chair stand load').fill('1.5')
+  await page.getByText('Review sets').click()
+  await expect(page.getByText(/Chair stand · Set 1 · 8 reps/)).toBeVisible()
   await click(page, 'Save feedback')
-  await expect(page.getByText(/8 reps · 1.5 kg/)).toBeVisible()
+  await expect(page.getByText(/Set 1 · 8 reps/)).toBeVisible()
   await click(page, 'Done')
   await page.reload()
   await expect(page.locator('.walk-link')).toContainText('13 / 60 min')
   await expect(page.locator('.phase')).toContainText('Week 1 of 8')
   const data = await snapshot(page)
-  expect(data.history[0].sets).toEqual([{ move: 'sit', unit: 'kg', reps: 8, load: 1.5 }])
-  expect(data.adjustment).toBe(-1)
+  expect(data.history[0].sets).toEqual([{ move: 'sit', unit: 'kg', reps: 8, slot: 0, set: 1 }])
+  expect(data.adjustment).toBe(0)
   await click(page, 'Start workout')
   await expect(page.locator('.practice-list')).not.toContainText('Chair stand')
   await click(page, 'Edit plan')
@@ -255,6 +261,8 @@ test('the full 25 minute beginner session keeps its summary after another partia
   await page.clock.install()
   await page.goto('/')
   await click(page, 'Explore first')
+  await click(page, 'Change build')
+  await click(page, 'Lean Cardio & endurance')
   await click(page, 'Set up & start')
   await continueThrough(page, ...toSessionLength)
   await click(page, '25 min')

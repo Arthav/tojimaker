@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build && node scripts/offline.mjs",
     "preview": "vite preview",
-    "test": "tsx --test tests/engine.test.ts",
+    "test": "tsx --test tests/engine.test.ts tests/strength.test.ts tests/circuits.test.ts",
     "test:e2e": "playwright test"
   },
   "dependencies": {

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { shift } from '../src/dates'
-import { advance, begin, finish, makePlan, sequence } from '../src/engine'
+import { advance, begin, finish, timedPlan, sequence } from '../src/engine'
 import { fresh, storageKey } from '../src/model'
 import { continueThrough, toSchedule } from './setup'
 
@@ -66,7 +66,7 @@ test('a returning player sees their equipped look, current XP and no reward offe
 test('the third training day previews the bonus without awarding it early', async ({ page }) => {
   const data = fresh()
   data.profile.configured = true
-  const plan = makePlan('ignition', data.profile, 0)
+  const plan = timedPlan('ignition', data.profile, 0)
   const full = advance(begin(plan), sequence(plan), 1500)
   for (const offset of [-4, -2]) {
     Object.assign(data, finish(data, full, shift(data.profile.anchor, offset), 'right', ''))

@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Clock3,
   Dumbbell,
+  Repeat2,
   X,
 } from 'lucide-react'
 import { shift, pretty } from './dates'
@@ -16,7 +17,7 @@ import type { Workout } from './catalog'
 import type { Skill } from './progression'
 import type { experience, Gain, Rank } from './experience'
 import { feedback, pendingFeedback } from './sound'
-import type { Data, Meal, Plan, Update } from './model'
+import { setCount, type Data, type Meal, type Plan, type Update } from './model'
 
 export const pages = ['Home', 'Workouts', 'Skills', 'Nutrition', 'Progress'] as const
 export type Page = (typeof pages)[number]
@@ -69,15 +70,21 @@ export function Heading({
   )
 }
 export function Meta({ plan }: { plan: Plan }) {
+  const circuit = plan.layout?.format === 'circuit'
   return (
     <div className="meta">
       <span>
         <Clock3 />
+        {plan.targets ? '~' : ''}
         {minutes(plan)} min
       </span>
       <span>
-        <Dumbbell />
-        {plan.exercises.length} main moves
+        {circuit ? <Repeat2 /> : <Dumbbell />}
+        {circuit
+          ? plan.rounds + (plan.rounds === 1 ? ' round' : ' rounds')
+          : plan.targets
+            ? setCount(plan) + ' sets'
+            : plan.exercises.length + ' main moves'}
       </span>
       <span>
         <ChartNoAxesColumnIncreasing />

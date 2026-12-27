@@ -66,7 +66,9 @@ function Hero({ items }: { items: Workout[] }) {
   // Your scheduled quest follows your character, even when the plan alternates training styles.
   const build = index && !active && !hold ? routine.type : profile.build
   const offer = !hold && !active && !completed && !xp.completed && id !== 'flow' && !index
-  const plan = active?.plan ?? (!index && completed ? completed.plan : makePlan(id, profile, adjustment))
+  const plan =
+    active?.plan ??
+    (!index && completed ? completed.plan : makePlan(id, profile, adjustment, history, today))
   const next = (delta: number) => {
     feedback('select')
     setIndex((i) => (i + delta + items.length) % items.length)

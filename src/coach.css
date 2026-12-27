@@ -360,6 +360,96 @@
   font-size: 11px;
   line-height: 1.1;
 }
+.practice-list.strength-preview {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+.strength-preview button {
+  display: grid;
+  grid-template-columns: 54px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
+  width: 100%;
+  min-height: 52px;
+  border-bottom: 1px solid var(--edge);
+  font-size: 14px;
+  font-weight: 700;
+}
+.strength-preview button small {
+  font-size: 13px;
+  max-width: 130px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ice);
+  text-align: right;
+  line-height: 1.4;
+}
+.strength-preview button svg {
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 18px;
+  height: 18px;
+}
+.strength-preview .limits {
+  padding-block: 6px;
+}
+.strength-preview .limits summary {
+  font-size: 14px;
+}
+.strength-preview .limits summary small {
+  margin-left: auto;
+  font-size: 13px;
+}
+.strength-preview .limits summary::after {
+  content: '+';
+  margin-left: 10px;
+}
+.strength-preview .limits[open] summary::after {
+  content: '−';
+}
+.round-header {
+  font-size: 12px;
+  letter-spacing: 0.075em;
+  text-transform: uppercase;
+  font-weight: 800;
+  color: #c0d0eb;
+  padding: 10px 0 4px;
+}
+.studio[data-side='2'] .frame :is(video, .film-poster) {
+  transform: scaleX(-1);
+}
+@media (min-width: 621px) {
+  .quest-moves[data-count='3'] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.set-review {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+  text-align: left;
+  width: 100%;
+  font-size: 14px;
+  min-height: 44px;
+}
+.set-review svg {
+  flex-shrink: 0;
+  color: var(--ice);
+}
+@media (max-width: 360px) {
+  .strength-preview button {
+    grid-template-columns: 42px 1fr auto;
+    gap: 7px;
+    font-size: 13px;
+  }
+  .strength-preview button small {
+    max-width: 108px;
+    font-size: 12px;
+  }
+}
 .sheet .search {
   width: 100%;
   max-width: none;
@@ -667,5 +757,143 @@
   .frame .film-toggle {
     min-height: 34px;
     min-width: 34px;
+  }
+}
+
+.quest-moves small {
+  display: block;
+  color: var(--ice);
+  margin: 3px 0 0 auto;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.studio-line .skip-set {
+  margin-left: auto;
+  color: #c6d8f4;
+}
+.set-log {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.set-inputs {
+  display: flex;
+  gap: 12px;
+}
+.set-inputs > * {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #dbe9ff;
+}
+.set-inputs > div {
+  flex: 1.35;
+}
+.set-inputs input,
+.stepper {
+  display: flex;
+  margin-top: 5px;
+  width: 100%;
+  height: 48px;
+  background: #091831;
+  color: #f3f7ff;
+  border: 1px solid #506d98;
+  border-radius: 10px;
+}
+.set-inputs input {
+  font: 700 22px/1 var(--title);
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+  text-align: center;
+  padding: 0;
+  appearance: textfield;
+}
+.set-inputs input::-webkit-inner-spin-button,
+.set-inputs input::-webkit-outer-spin-button {
+  appearance: none;
+}
+.set-inputs input::placeholder {
+  color: #aebfd8;
+  font: 600 16px var(--title);
+}
+.stepper input {
+  height: 100%;
+  margin: 0;
+  border: 0;
+  background: transparent;
+}
+.stepper button {
+  display: grid;
+  place-items: center;
+  color: var(--ice);
+  flex: 0 0 44px;
+}
+.stepper:focus-within,
+.set-inputs input:focus {
+  border-color: var(--ice);
+}
+.set-log small {
+  font-size: 13px;
+  color: #c1d2e9;
+  line-height: 1.4;
+}
+.set-report {
+  display: grid;
+  gap: 14px;
+}
+.set-report > div {
+  display: grid;
+  gap: 4px;
+  border-top: 1px solid var(--edge);
+  padding-top: 12px;
+}
+.set-report span,
+.set-report small {
+  font-size: 14px;
+  color: #c5d4e7;
+  font-variant-numeric: tabular-nums;
+}
+.set-report small {
+  color: var(--ice);
+  font-weight: 700;
+}
+.studio.lifting .compact video {
+  max-height: clamp(112px, calc(100dvh - 484px - var(--bottom) - env(safe-area-inset-top, 0px)), 280px);
+}
+@media (max-height: 720px) {
+  .studio.lifting {
+    gap: 5px;
+    padding-bottom: 6px;
+  }
+  .lifting .quick-cue {
+    min-height: 0;
+    font-size: 13px;
+  }
+  .lifting .set-log {
+    gap: 5px;
+  }
+  .lifting .set-log small {
+    font-size: 12px;
+  }
+  .lifting .studio-line {
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .lifting .studio-line button {
+    min-height: 34px;
+  }
+  .lifting .studio-line .skip-set {
+    margin: 0;
+  }
+  .lifting .set-inputs input,
+  .lifting .stepper {
+    height: 42px;
+  }
+  .lifting .stepper input {
+    height: 100%;
+  }
+  .studio.lifting .compact video {
+    max-height: clamp(94px, calc(100dvh - 405px - var(--bottom) - env(safe-area-inset-top, 0px)), 230px);
   }
 }

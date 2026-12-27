@@ -1,3 +1,5 @@
+import { workoutEquipment } from './routine'
+import { planText, previewText } from './strength'
 import { MediaImage, preloadPreviews } from './MediaImage'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
@@ -14,7 +16,7 @@ import {
 import { Arena, PlayerArt } from './Awakening'
 import { builds, moves, priorities, workoutName, type Build } from './catalog'
 import { pretty, weekNames } from './dates'
-import { makePlan, scheduledFor, upcoming } from './engine'
+import { makePlan, minutes, scheduledFor, upcoming } from './engine'
 import { nextSessionXP } from './experience'
 import { equipment, movementLimits, suggestedMinutes, type Data, type Profile } from './model'
 import { usePlanDraft } from './Profile'
@@ -37,7 +39,7 @@ function FirstQuest({ profile, adjustment }: { profile: Profile; adjustment: num
   const { date, plan } =
     id === 'flow' || status.completed
       ? upcoming(draft, today)
-      : { date: today, plan: makePlan(id, profile, draft.adjustment) }
+      : { date: today, plan: makePlan(id, profile, draft.adjustment, data.history, today) }
   return (
     <div className="first-quest">
       <div className="quest-title">
@@ -50,12 +52,12 @@ function FirstQuest({ profile, adjustment }: { profile: Profile; adjustment: num
       <h2 className="display">{workoutName(plan.id)}</h2>
       <p>
         <Clock3 size={16} />
-        {profile.minutes} min · {plan.rounds} {plan.rounds === 1 ? 'round' : 'rounds'} · {plan.work}s
-        work / {60 - plan.work}s rest
+        {plan.targets ? '~' : ''}
+        {minutes(plan)} min · {planText(plan)}
       </p>
       <p>
         <Dumbbell size={16} />
-        {equipment(plan.exercises)}
+        {equipment(workoutEquipment(plan))}
       </p>
       {limits && (
         <p>
@@ -63,11 +65,15 @@ function FirstQuest({ profile, adjustment }: { profile: Profile; adjustment: num
           {limits}
         </p>
       )}
-      <div className="quest-moves">
-        {plan.exercises.map((m) => (
+      {plan.targets && plan.layout?.format === 'circuit' && plan.rounds > 1 && (
+        <span className="round-header">Each round</span>
+      )}
+      <div className="quest-moves" data-count={plan.exercises.length}>
+        {plan.exercises.map((m, i) => (
           <div key={m}>
             <MediaImage thumbnail alt="" src={'/demos/' + m + '.webp'} />
             <span>{moves[m][0]}</span>
+            {plan.targets && <small>{previewText(plan, i)}</small>}
           </div>
         ))}
       </div>
@@ -243,7 +249,7 @@ export function Onboarding({ error, guided }: { error: boolean; guided: boolean 
                   <BadgeCheck size={19} />
                   {xp.level === 1
                     ? 'Finish a workout to reach Level 2.'
-                    : 'Your feedback sets the next workout’s pace.'}
+                    : 'Your logged sets and feedback guide your next targets.'}
                 </p>
               </div>
             )}

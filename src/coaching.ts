@@ -3,6 +3,46 @@ import type { Profile } from './model'
 
 // A short cue for the player, a common mistake, and simpler alternatives.
 export const coaching: Record<Move, [string, string, ...Move[]]> = {
+  chestStretch: [
+    'Elbows gently back. Breathe freely.',
+    'Lower your arms if your shoulders feel pinched.',
+    'roll',
+  ],
+  backStretch: [
+    'Reach forward. Spread your shoulder blades.',
+    'Relax your neck and avoid shrugging.',
+    'roll',
+  ],
+  shoulderStretch: [
+    'Guide one arm across your chest.',
+    'Support above the elbow. Don’t force the joint.',
+    'roll',
+  ],
+  sideStretch: [
+    'Slide your hand down your outer thigh.',
+    'Keep your hips still. Don’t twist or bounce.',
+    'warm',
+  ],
+  hamStretch: [
+    'Heel forward, toes up. Hinge gently.',
+    'Keep your back long and avoid locking your knee.',
+    'prep',
+  ],
+  quadStretch: [
+    'Hold the wall. Ease one heel toward your seat.',
+    'Skip if you cannot reach comfortably. Don’t pull hard.',
+    'prep',
+  ],
+  calfStretch: [
+    'Hands on wall. Keep your back heel down.',
+    'Keep both feet facing forward. Don’t bounce.',
+    'prep',
+  ],
+  hipStretch: [
+    'Hold behind your thigh. Ease your knee in.',
+    'Keep your head down and avoid pressing on the knee.',
+    'march',
+  ],
   diamond: [
     'Keep elbows close and press evenly.',
     'Use a wider grip if the close position feels uncomfortable.',
@@ -262,6 +302,16 @@ export function substitutions(move: Move, p: Profile, used: Move[] = []): Move[]
 }
 export const movementGroups: Record<string, Move[]> = {
   'Warm-up & mobility': ['march', 'prep', 'warm', 'roll', 'slide', 'cool'],
+  'Cooldown stretches': [
+    'chestStretch',
+    'shoulderStretch',
+    'backStretch',
+    'sideStretch',
+    'hipStretch',
+    'hamStretch',
+    'quadStretch',
+    'calfStretch',
+  ],
   'Upper body': ['wall', 'knee', 'push', 'diamond', 'press', 'squeeze', 'row', 'curl'],
   'Pull-up bar': ['hang', 'negative', 'pullup'],
   'Lower body': [

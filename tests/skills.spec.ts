@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { fresh, storageKey, type Data } from '../src/model'
 import { localDay, shift } from '../src/dates'
-import { advance, begin, finish, makePlan, sequence } from '../src/engine'
+import { advance, begin, finish, timedPlan, sequence } from '../src/engine'
 import { readFileSync } from 'node:fs'
 const cues: typeof import('../src/cues.json') = JSON.parse(
   readFileSync(new URL('../src/cues.json', import.meta.url), 'utf8'),
@@ -115,7 +115,7 @@ test('new rank equips the correct portrait, older looks pin, locked looks previe
   data.profile.style = 1
   data.practice = [{ move: 'wall', day, unit: 'kg', reps: 8 }]
   data.bar = true
-  const plan = makePlan('ignition', data.profile, 0)
+  const plan = timedPlan('ignition', data.profile, 0)
   const full = advance(begin(plan), sequence(plan), 1500)
   for (const offset of [-4, -3, -2])
     Object.assign(data, finish(data, full, shift(day, offset), 'right', ''))
@@ -163,7 +163,7 @@ test('matching timed sets celebrate only a real record and the chart reopens aft
 }) => {
   const data = fresh()
   data.profile.dumbbells = true
-  const plan = makePlan('forge', data.profile, 0)
+  const plan = timedPlan('forge', data.profile, 0)
   const full = advance(begin(plan), sequence(plan), 1500)
   Object.assign(
     data,
@@ -268,7 +268,7 @@ test('selecting a different resistance opens that exact chart and keeps weight u
 }) => {
   const data = fresh()
   data.profile.dumbbells = true
-  const plan = makePlan('forge', data.profile, 0)
+  const plan = timedPlan('forge', data.profile, 0)
   const full = advance(begin(plan), sequence(plan), 1500)
   for (const [load, unit] of [
     [5, 'kg'],

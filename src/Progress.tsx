@@ -1,7 +1,8 @@
+import { planText } from './strength'
 import { useState } from 'react'
 import { ChevronDown, Clock3, Dumbbell, Flame, Pencil, Plus, Scale } from 'lucide-react'
 import { moves, workoutName } from './catalog'
-import { ProgramCard, performanceText } from './Program'
+import { ProgramCard, SetReport } from './Program'
 import { LevelStrip } from './Level'
 import { RecordPreview } from './Records'
 import { clock, daysBetween, pretty, shift } from './dates'
@@ -271,16 +272,14 @@ export default function Progress() {
                 {log.lighter && <p>Lighter session</p>}
                 {log.swapped && <p>Used an alternative exercise</p>}
                 {log.difficult && <p>Found difficult · {moves[log.difficult][0]}</p>}
-                {log.sets?.map((s) => (
-                  <p key={s.move}>
-                    {moves[s.move][0]} · {performanceText(s)}
-                  </p>
-                ))}
+                <SetReport log={log} showNext={i === 0} />
                 {xp.earned.has(log) && <p className="log-xp">+{xp.earned.get(log)} XP</p>}
                 <p>
-                  {log.plan.level} · {log.plan.work}s work / {60 - log.plan.work}s rest
+                  {log.plan.level} · {planText(log.plan)}
                 </p>
-                {i === 0 && !data.hold && <p>{adaptation(data.profile, data.adjustment, 'right')}</p>}
+                {i === 0 && !log.plan.targets && !data.hold && (
+                  <p>{adaptation(data.profile, data.adjustment, 'right')}</p>
+                )}
               </details>
             ))}
           </div>

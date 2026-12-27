@@ -195,9 +195,39 @@ export function Safety({ back }: { back?: () => void }) {
           recently gave birth or are unsure whether a routine is suitable.
         </p>
         <p>
-          These plans use your settings and feedback. They can’t diagnose conditions or predict a body
-          shape. A qualified clinician can help you decide whether a weight goal is appropriate.
+          These plans use your settings, logged sets and feedback. They can’t diagnose conditions or
+          predict a body shape. A qualified clinician can help you decide whether a weight goal is
+          appropriate.
         </p>
+        <details className="limits">
+          <summary>How strength targets work</summary>
+          <p>
+            TojiMaker builds sessions from its own exercise library. Start with a manageable weight. For
+            two dumbbells, log the weight of one. Stop before your form breaks down.
+          </p>
+          <p>
+            Meet every set comfortably to build reps. After two days at 12 reps in every set with the
+            same weight, the app may suggest a small increase. Keep your weight if the next jump feels
+            too big.
+          </p>
+          <p>These are general starting points. The exact targets and rest times are app defaults.</p>
+          <a
+            className="option"
+            href="https://pubmed.ncbi.nlm.nih.gov/41843416/"
+            target="_blank"
+            rel="noreferrer"
+          >
+            ACSM resistance training review <ExternalLink />
+          </a>
+          <a
+            className="option"
+            href="https://pubmed.ncbi.nlm.nih.gov/38286426/"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Study on adding reps or weight <ExternalLink />
+          </a>
+        </details>
         <div className="list">
           <a
             className="option"
@@ -206,6 +236,14 @@ export function Safety({ back }: { back?: () => void }) {
             rel="noreferrer"
           >
             NHS warm-up &amp; safety guide <ExternalLink />
+          </a>
+          <a
+            className="option"
+            href="https://www.nhs.uk/live-well/exercise/how-to-stretch-after-exercising/"
+            target="_blank"
+            rel="noreferrer"
+          >
+            NHS cooldown stretches <ExternalLink />
           </a>
           <a
             className="option"
@@ -234,7 +272,7 @@ export function Hold() {
     <SheetFrame title="Training paused">
       <div className="form-body">
         <p>Your last session included pain or discomfort. {recoveryMessage}</p>
-        <p>Resume only when it’s safe. Your next training session uses easier intervals.</p>
+        <p>Resume only when it’s safe. Your next training session uses easier targets.</p>
         <button className="primary" onClick={() => open(null)}>
           Keep plan paused
         </button>
@@ -279,7 +317,10 @@ export function Alerts() {
                   ? 'Review your workout in Progress.'
                   : workoutName(id) +
                     ' · ' +
-                    minutes(data.active?.plan ?? makePlan(id, data.profile, data.adjustment)) +
+                    minutes(
+                      data.active?.plan ??
+                        makePlan(id, data.profile, data.adjustment, data.history, today),
+                    ) +
                     ' min'}
             </p>
           </div>
@@ -294,7 +335,7 @@ export function Alerts() {
             <ChevronRight />
           </button>
         )}
-        {!!data.history.length && !data.hold && (
+        {!!data.history.length && !data.hold && !data.history[0].plan.targets && (
           <p>{adaptation(data.profile, data.adjustment, 'right')}</p>
         )}
       </div>

@@ -78,6 +78,8 @@ test('choose a build and tailor movements and duration, then resume on refresh',
 test('finish all stages, log feedback and verify new intervals after reload', async ({ page }) => {
   test.setTimeout(180_000)
   await page.clock.install()
+  await click(page, 'Change build')
+  await click(page, 'Lean Cardio & endurance')
   await startSession(page)
   await page.clock.runFor(900_200)
   await expect(page.getByText('15:00', { exact: true })).toBeVisible()

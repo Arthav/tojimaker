@@ -1,7 +1,11 @@
 import { patterns, rotations, standing, workouts, type Move, type Workout } from './catalog'
-import { daysBetween, shift, weekday } from './dates'
+import { advanceStrength, strengthStages, targetsFor } from './strength'
+import { daysBetween, localDay, shift, weekday } from './dates'
 import {
   levels,
+  setCount,
+  weighted,
+  hasSetEvidence,
   type Data,
   type Plan,
   type Profile,
@@ -11,6 +15,8 @@ import {
   type PerformanceEntry,
 } from './model'
 import { substitutions } from './coaching'
+import { warmupStages, cooldownStages, supportMoves, type Stage, type Format } from './routine'
+export type { Stage } from './routine'
 
 export function scheduled(p: Profile, day: string): Workout {
   if (!p.days.includes(weekday(day))) return 'flow'
@@ -35,7 +41,7 @@ export function scheduledFor(data: Data, day: string): Workout {
   return data.restDays?.[day] ? 'flow' : scheduled(data.profile, day)
 }
 
-export function makePlan(id: Workout, p: Profile, adjustment: number): Plan {
+export function timedPlan(id: Workout, p: Profile, adjustment: number): Plan {
   const recovery = id === 'flow'
   const base = recovery ? 0 : levels.indexOf(p.level)
   const rank = Math.max(0, base + (adjustment < 0 ? -1 : 0))
@@ -84,26 +90,94 @@ export function makePlan(id: Workout, p: Profile, adjustment: number): Plan {
   return { id, work, exercises, rounds, level: levels[rank], build: p.build }
 }
 
-export type Stage = { move: Move | 'rest'; seconds: number; label: string }
+export function makePlan(
+  id: Workout,
+  p: Profile,
+  adjustment: number,
+  history: Log[] = [],
+  today = localDay(),
+  lighter = false,
+): Plan {
+  const plan = timedPlan(id, p, adjustment)
+  const timed = id === 'flow' || id === 'tempo' || id === 'rush'
+  const format: Format =
+    id === 'flow'
+      ? 'mobility'
+      : !timed && id !== 'core' && plan.exercises.some(weighted)
+        ? 'straight'
+        : 'circuit'
+  if (!timed && format === 'circuit') {
+    // A short circuit repeats three movements rather than rushing five into each lap.
+    if (p.minutes === 15) {
+      const quick = {
+        ignition: [0, 1, 3],
+        forge: [0, 1, 3],
+        core: [0, 2, 4],
+        upper: [0, 1, 2],
+        legs: [0, 1, 2],
+      }
+      plan.exercises = quick[id].map((i) => plan.exercises[i])
+    }
+    plan.rounds = p.minutes <= 20 ? 2 : 3
+  }
+  plan.layout = {
+    format,
+    minutes: id === 'flow' ? 15 : p.minutes,
+    ...supportMoves(id, plan.exercises, p),
+  }
+  if (!timed) plan.targets = targetsFor(plan, p, history, today, lighter || adjustment < 0)
+  return plan
+}
+
+// Base a lighter day on the actual session it replaces. One pass through five
+// moves fits a short straight-set day. Longer workouts need at most two rounds.
+export function lighterPlan(
+  planned: Plan,
+  profile: Profile,
+  adjustment: number,
+  history: Log[],
+  today: string,
+) {
+  const single = planned.layout?.format === 'straight' && setCount(planned) < 10
+  const minutes = planned.targets && (single || profile.minutes > 20) ? 20 : profile.minutes
+  const easy = makePlan(
+    planned.id,
+    { ...profile, minutes, level: 'Beginner', dumbbells: false },
+    Math.min(-1, adjustment),
+    history,
+    today,
+    true,
+  )
+  if (single) {
+    easy.rounds = 1
+    easy.layout!.minutes = 15
+    for (const target of easy.targets!) target.sets = 1
+  }
+  return easy
+}
+
 export function sequence(plan: Plan): Stage[] {
-  const list: Stage[] = [
-    { move: 'march', seconds: 180, label: 'Warm-up' },
-    { move: 'prep', seconds: 90, label: 'Warm-up' },
-    { move: 'warm', seconds: 90, label: 'Warm-up' },
-  ]
-  for (let round = 1; round <= plan.rounds; round++) {
-    for (const move of plan.exercises) {
-      const label = 'Round ' + round + ' of ' + plan.rounds
-      list.push({ move, seconds: plan.work, label }, { move: 'rest', seconds: 60 - plan.work, label })
+  const list: Stage[] = warmupStages(plan)
+  if (plan.targets) strengthStages(plan, list)
+  else {
+    for (let round = 1; round <= plan.rounds; round++) {
+      plan.exercises.forEach((move, slot) => {
+        const label =
+          plan.layout?.format === 'mobility' ? 'Mobility' : 'Round ' + round + ' of ' + plan.rounds
+        list.push(
+          { phase: 'main', move, slot, seconds: plan.work, label },
+          { phase: 'main', move: 'rest', seconds: 60 - plan.work, label },
+        )
+      })
     }
   }
-  list.push({ move: 'cool', seconds: 240, label: 'Cool down' })
-  return list
+  return [...list, ...cooldownStages(plan)]
 }
-export const minutes = (plan: Plan) => plan.rounds * plan.exercises.length + 10
+export const minutes = (plan: Plan) => plan.layout?.minutes ?? plan.rounds * plan.exercises.length + 10
 export function begin(plan: Plan): Active {
   return {
     plan,
+    ...(plan.targets ? { entries: [] } : {}),
     index: 0,
     left: sequence(plan)[0].seconds,
     elapsed: 0,
@@ -114,10 +188,11 @@ export function begin(plan: Plan): Active {
 }
 export function advance(state: Active, stages: Stage[], ticks: number, next = false): Active {
   if (state.feedback) return state
+  if (state.plan.targets) return advanceStrength(state, stages, ticks, next)
   let { index, left, elapsed } = state
   // Older saved sessions have no work counter. Credit elapsed work only if no time was skipped.
   const passed = stages.slice(0, index)
-  const isWork = (i: number) => i >= 3 && i < stages.length - 1 && stages[i].move !== 'rest'
+  const isWork = (i: number) => stages[i].phase === 'main' && stages[i].move !== 'rest'
   let workSeconds =
     state.workSeconds ??
     (elapsed === passed.reduce((n, s) => n + s.seconds, 0) + stages[index].seconds - left
@@ -139,6 +214,12 @@ export function advance(state: Active, stages: Stage[], ticks: number, next = fa
 }
 export function completedWork(active: Active) {
   const { plan, workSeconds, elapsed } = active
+  if (plan.targets)
+    return (
+      active.feedback &&
+      !active.endedEarly &&
+      hasSetEvidence(plan, active.entries, !!active.swaps?.length)
+    )
   const required = plan.work * plan.rounds * plan.exercises.length
   return (
     active.feedback &&
@@ -149,6 +230,18 @@ export function completedWork(active: Active) {
 }
 export function nextAdjustment(current: number, rating: Rating, active: Active) {
   if (rating === 'pain') return -2
+  // Strength changes are per exercise. A comfortable return can gradually clear a prior reduction.
+  if (active.plan.targets) {
+    if (
+      current < 0 &&
+      (rating === 'right' || rating === 'easy') &&
+      completedWork(active) &&
+      !active.lighter &&
+      !active.swaps?.length
+    )
+      return current + 1
+    return current
+  }
   if (rating === 'hard') return Math.max(-2, current - 1)
   if (
     rating === 'easy' &&
@@ -180,7 +273,7 @@ export function finish(
     complete: completedWork(active) && rating !== 'pain',
     workSeconds: active.workSeconds,
     difficult,
-    sets,
+    sets: active.plan.targets ? active.entries : sets,
     lighter: active.lighter,
     swapped: !!active.swaps?.length,
     adjustment,
@@ -221,8 +314,8 @@ export function program(data: Data, today: string) {
   const phase = Math.floor(((week - 1) * 4) / weeks)
   const [title, focus] = [
     ['Learn the moves', 'Practice each movement slowly. Try a lighter option when needed.'],
-    ['Build consistency', 'Keep a steady pace. Log a comfortable set to compare next time.'],
-    ['Build endurance', 'Keep the same form through the last round. Pause when needed.'],
+    ['Build consistency', 'Keep a steady pace. Compare your last workout with today’s targets.'],
+    ['Build endurance', 'Keep the same form through the last set. Pause when needed.'],
     ['Review your progress', 'Compare your first and latest sets. Finish at a pace you can repeat.'],
   ][phase]
   return { week, weeks, days, phase, title, focus, total, done, dates, finished: done === total }
@@ -231,6 +324,7 @@ export function prescription(data: Data, active: Active, day: string, rating: Ra
   const base = nextAdjustment(data.adjustment, rating, active)
   if (difficult || active.lighter || active.plan.build !== data.profile.build)
     return Math.min(data.adjustment, base)
+  if (active.plan.targets) return base
   if (rating !== 'right' || !completedWork(active) || active.swaps?.length || active.plan.id === 'flow')
     return base
   const p = program(data, day)
@@ -258,14 +352,17 @@ export function upcoming(data: Data, today: string) {
   const date = Array.from({ length: 7 }, (_, i) => shift(today, i + 1)).find((day) =>
     data.profile.days.includes(weekday(day)),
   )!
-  return { date, plan: makePlan(scheduled(data.profile, date), data.profile, data.adjustment) }
+  return {
+    date,
+    plan: makePlan(scheduled(data.profile, date), data.profile, data.adjustment, data.history, date),
+  }
 }
 export const recoveryMessage =
   'Stop training if you feel pain or unwell. Seek medical advice before returning if you have symptoms, an injury or concerns.'
 export function adaptation(profile: Profile, next: number, rating: Rating) {
   if (rating === 'pain') return 'Your plan is on hold. ' + recoveryMessage
-  const { work } = makePlan('ignition', profile, next)
-  return 'Next training intervals · ' + work + 's work / ' + (60 - work) + 's rest'
+  const { work } = timedPlan('rush', profile, next)
+  return 'Cardio intervals · ' + work + 's work / ' + (60 - work) + 's rest'
 }
 export function weeklyStreak(logs: Log[], today: string) {
   const weeks = new Set(logs.filter((l) => l.complete).map((l) => shift(l.day, -weekday(l.day))))

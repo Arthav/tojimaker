@@ -1,3 +1,5 @@
+import { PlanMoves } from './PlanMoves'
+import { supportMoves, workoutEquipment } from './routine'
 import { MediaImage } from './MediaImage'
 import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import {
@@ -13,8 +15,10 @@ import {
 } from 'lucide-react'
 import { moves, workoutName, type Move, type Workout } from './catalog'
 import { clock, localDay, pretty } from './dates'
-import { advance, begin, makePlan, minutes, sequence, upcoming } from './engine'
-import { equipment, lengths, movementLimits, type Active } from './model'
+import { advance, begin, lighterPlan, makePlan, minutes, sequence, upcoming } from './engine'
+import { SetControls } from './SetControls'
+import { planText, setText, targetFor } from './strength'
+import { perSide, equipment, lengths, movementLimits, type Active } from './model'
 import { Choices, SheetFrame, useApp } from './ui'
 import { coaching, substitutions } from './coaching'
 import { Feedback } from './Feedback'
@@ -69,11 +73,8 @@ export function Ready({ id, restDay }: { id: Workout; restDay?: boolean }) {
   const [guide, setGuide] = useState<Move>()
   const [safety, showSafety] = useState(false)
   const [settings, change] = useState(silent)
-  const plan = makePlan(
-    id,
-    lighter ? { ...forToday, level: 'Beginner', dumbbells: false } : forToday,
-    lighter ? Math.min(-1, data.adjustment) : data.adjustment,
-  )
+  const planned = makePlan(id, forToday, data.adjustment, data.history, today)
+  const plan = lighter ? lighterPlan(planned, forToday, data.adjustment, data.history, today) : planned
   if (safety) return <Safety back={() => showSafety(false)} />
   const next = upcoming(data, today)
   if (guide) return <Guide move={guide} back={() => setGuide(undefined)} />
@@ -109,17 +110,17 @@ export function Ready({ id, restDay }: { id: Workout; restDay?: boolean }) {
         )}
         <div className="stack briefing">
           <span className="over">
-            {minutes(plan)} min · {plan.rounds} {plan.rounds === 1 ? 'round' : 'rounds'} · {plan.work}s
-            work / {60 - plan.work}s rest
+            {plan.targets ? '~' : ''}
+            {minutes(plan)} min · {planText(plan)}
           </span>
           <h3 className="display">{workoutName(id)}</h3>
-          <b>{equipment(plan.exercises)}</b>
           <div className="plan-line">
-            <p>{movementLimits(data.profile) || 'No movement limits'}</p>
+            <b>{equipment(workoutEquipment(plan))}</b>
             <button className="link" onClick={() => open({ kind: 'profile', start: id })}>
               Edit plan
             </button>
           </div>
+          {movementLimits(data.profile) && <p>{movementLimits(data.profile)}</p>}
         </div>
         <div className="notice readiness">
           For adults. Check your space and supports. Stop if you feel pain or unwell.
@@ -128,6 +129,7 @@ export function Ready({ id, restDay }: { id: Workout; restDay?: boolean }) {
             you have symptoms, an injury or health concerns, are pregnant or recently gave birth.
           </details>
         </div>
+        {pace !== 'Rest' && <PlanMoves plan={plan} watch={setGuide} />}
         {id !== 'flow' && (
           <div className="stack">
             <h3>Today’s pace</h3>
@@ -174,24 +176,7 @@ export function Ready({ id, restDay }: { id: Workout; restDay?: boolean }) {
             )}
           </div>
         )}
-        {pace !== 'Rest' && (
-          <>
-            <CueControls settings={settings} change={change} />
-            <div className="stack">
-              <h3>Practice before the timer</h3>
-              <div className="practice-list">
-                {(['march', 'prep', 'warm', ...plan.exercises, 'cool'] as Move[]).map((key, i) => (
-                  <button key={i} onClick={() => setGuide(key)}>
-                    <MediaImage thumbnail src={'/demos/' + key + '.webp'} alt="" />
-                    <span>{moves[key][0]}</span>
-                    <small>{i < 3 ? 'Warm-up' : i === 8 ? 'Cool down' : 'Main ' + (i - 2)}</small>
-                    <Play size={14} />
-                  </button>
-                ))}
-              </div>
-            </div>
-          </>
-        )}
+        {pace !== 'Rest' && <CueControls settings={settings} change={change} />}
         <button className="link" onClick={() => showSafety(true)}>
           Training safety
           <ChevronRight size={16} />
@@ -227,7 +212,7 @@ export function Session({
   settings?: Cues
   launch?: boolean
 }) {
-  const { open, update, toast, data } = useApp()
+  const { open, update, toast, data, today } = useApp()
   const [running, setRunning] = useState(launch)
   const [mode, setMode] = useState<'session' | 'stop' | 'practice' | 'swap'>('session')
   const [cues, change] = useState(settings)
@@ -239,10 +224,15 @@ export function Session({
   const move = stages[current].move as Move
   const title = moves[move][0]
   const next = stages[state.index + 1]
-  const main = current >= 3 && current < stages.length - 1
-  const number = main ? ((current - 3) / 2) % 5 : -1
-  const total = minutes(state.plan) * 60
-  const remaining = stages.slice(state.index + 1).reduce((n, s) => n + s.seconds, state.left)
+  const main = stages[current].phase === 'main'
+  const cooling = stage.phase === 'cooldown'
+  const strength = !!state.plan.targets
+  const lifting = !!stage.reps
+  const number = stages[current].slot ?? -1
+  const total = strength ? stages.length : minutes(state.plan) * 60
+  const remaining = strength
+    ? total - state.index
+    : stages.slice(state.index + 1).reduce((n, s) => n + s.seconds, state.left)
   // The timer, Finish and an early stop all share the same local finish date rule.
   function saveSession(active: Active) {
     update({
@@ -299,14 +289,27 @@ export function Session({
       ? 'Get ready for ' + title
       : rest
         ? 'Rest. Up next, ' + title
-        : title + '. ' + coaching[move][0]
+        : stage.side === 2
+          ? 'Switch sides. ' + title
+          : title + '. ' + coaching[move][0]
     const utterance = new SpeechSynthesisUtterance(text)
     utterance.lang = 'en-US'
     const local = speechSynthesis.getVoices().find((v) => v.localService && v.lang.startsWith('en'))
     if (local) utterance.voice = local
     speechSynthesis.speak(utterance)
     return () => speechSynthesis.cancel()
-  }, [running, state.feedback, cues.voice, cues.vibrate, state.index, preparing, title, move, rest])
+  }, [
+    running,
+    state.feedback,
+    cues.voice,
+    cues.vibrate,
+    state.index,
+    preparing,
+    title,
+    move,
+    rest,
+    stage.side,
+  ])
   if (state.feedback) return <Feedback state={state} />
   function leave() {
     setRunning(false)
@@ -322,7 +325,22 @@ export function Session({
     const exercises = state.plan.exercises.slice()
     exercises[number] = replacement
     const swaps = [...(state.swaps ?? []), move].slice(-5)
-    update({ active: { ...state, plan: { ...state.plan, exercises }, swaps } })
+    const targets = state.plan.targets?.map((t, i) =>
+      i === number ? targetFor(replacement, t.sets, data.profile, data.history, today, true) : t,
+    )
+    // Freeze the order and warm-up. Only future cooldown movements change on a swap.
+    const layout = state.plan.layout && {
+      ...state.plan.layout,
+      cooldown: supportMoves(state.plan.id, exercises, data.profile).cooldown,
+    }
+    const plan = { ...state.plan, exercises, targets, layout }
+    const left = targets && !rest ? sequence(plan)[state.index].seconds : state.left
+    // Only the replacement's timer can complete this set. Discard a partial hold on swap.
+    const workSeconds =
+      targets && !rest && stage.seconds
+        ? Math.max(0, (state.workSeconds ?? 0) - (stage.seconds - state.left))
+        : state.workSeconds
+    update({ active: { ...state, plan, left, swaps, workSeconds } })
     back()
   }
   const alternatives = main && (mode === 'practice' || mode === 'swap') && (
@@ -393,15 +411,24 @@ export function Session({
         </div>
       </SheetFrame>
     )
+  const skip = () => saveSession(preparing ? { ...state, prepare: 0 } : advance(state, stages, 0, true))
   const label = preparing
     ? 'Get ready'
     : rest
       ? 'Up next · ' + title
-      : stage.label + (main ? ' · ' + (number + 1) + '/5' : '')
+      : stage.label + (main ? ' · Move ' + (number + 1) + '/' + state.plan.exercises.length : '')
   const preview = next?.move === 'rest' ? stages[state.index + 2] : next
+  const nextTarget = state.plan.targets?.[number]
+  const used = state.entries?.findLast((e) => e.move === move)?.load
+  const restingText = nextTarget
+    ? stages[current].label + ' · ' + setText(move, { ...nextTarget, load: used ?? nextTarget.load })
+    : 'Rest and watch the next move.'
   return (
     <SheetFrame title={workoutName(state.plan.id)} onClose={leave}>
-      <div className={'studio' + (rest ? ' resting' : '')}>
+      <div
+        data-side={stage.side}
+        className={'studio' + (rest ? ' resting' : '') + (lifting ? ' lifting' : '')}
+      >
         <progress value={total - remaining} max={total} aria-label="Workout progress" />
         <div className="clock-row">
           <div key={label}>
@@ -409,18 +436,36 @@ export function Session({
               {label}
             </div>
             <h3 className="display" aria-live="polite">
-              {rest ? 'Rest' : title}
+              {rest ? (stage.label === 'Round complete' ? 'Round break' : 'Rest') : title}
             </h3>
           </div>
           <div className="digits">
-            <strong role="timer">{clock(state.prepare || state.left)}</strong>
+            {lifting ? (
+              <strong>{stage.reps}</strong>
+            ) : (
+              <strong role="timer">{clock(state.prepare || state.left)}</strong>
+            )}
             <small>
-              {!running ? 'Paused' : preparing ? 'Starts in' : rest ? 'Rest left' : 'Remaining'}
+              {!running
+                ? 'Paused'
+                : lifting
+                  ? perSide(move)
+                    ? 'Goal / side'
+                    : 'Rep goal'
+                  : preparing
+                    ? 'Starts in'
+                    : rest
+                      ? 'Rest left'
+                      : 'Remaining'}
             </small>
           </div>
         </div>
         <Film move={move} key={move} expand={() => show('practice')} />
-        <p className="quick-cue">{coaching[move][0]}</p>
+        <p className="quick-cue">
+          {!rest && stage.move === 'cool' && state.plan.layout
+            ? 'Walk until your breathing settles. Pause for more time.'
+            : coaching[move][0]}
+        </p>
         <div className="studio-line">
           <button onClick={() => show('practice')}>
             Form tips
@@ -432,24 +477,46 @@ export function Session({
               Swap
             </button>
           )}
-          <small>{clock(remaining)} left</small>
+          {lifting && (
+            <button className="skip-set" onClick={skip}>
+              Skip set
+            </button>
+          )}
+          {rest && strength && (
+            <button
+              className="skip-set"
+              disabled={state.left >= 240}
+              onClick={() => saveSession({ ...state, left: Math.min(240, state.left + 30) })}
+            >
+              Add 30 seconds
+            </button>
+          )}
+          {!strength && <small>{clock(remaining)} left</small>}
         </div>
         {!running && <CueControls settings={cues} change={change} />}
-        {running && (
+        {lifting && (
+          <SetControls key={state.index + move} state={state} stages={stages} save={saveSession} />
+        )}
+        {running && !lifting && (
           <p className="next-action">
             {preparing
               ? 'Follow at your own pace. Pause to practice.'
-              : rest
-                ? 'Rest and watch the next move.'
-                : preview && preview.move !== 'rest'
-                  ? (next?.move === 'rest' ? 'Rest · Then ' : 'Next · ') + moves[preview.move][0]
-                  : 'Finish at an easy pace.'}
+              : cooling && next?.side === 2
+                ? 'Next · Switch sides'
+                : rest
+                  ? restingText
+                  : preview && preview.move !== 'rest'
+                    ? (next?.move === 'rest' ? 'Rest · Then ' : 'Next · ') + moves[preview.move][0]
+                    : 'Finish at an easy pace.'}
           </p>
         )}
       </div>
       <div className="sheet-foot player-foot">
         <div className="pair">
-          <button className="primary" onClick={() => setRunning((r) => !r)}>
+          <button
+            className={lifting && running ? 'secondary' : 'primary'}
+            onClick={() => setRunning((r) => !r)}
+          >
             {running ? (
               <>
                 <Pause size={17} fill="currentColor" />
@@ -462,28 +529,44 @@ export function Session({
               </>
             )}
           </button>
-          <button
-            className="secondary"
-            onClick={() =>
-              saveSession(preparing ? { ...state, prepare: 0 } : advance(state, stages, 0, true))
-            }
-          >
-            {preparing
-              ? 'Start now'
-              : !next
-                ? 'Finish'
-                : rest
-                  ? 'Skip rest'
-                  : main
-                    ? 'Skip move'
-                    : 'Skip'}
-            <ChevronRight size={16} />
-          </button>
+          {/* Keep distinct buttons so a Skip click cannot submit the newly mounted set form. */}
+          {lifting ? (
+            <button key="log" type="submit" form="set-log" className="primary" disabled={!running}>
+              Log set <ChevronRight size={16} />
+            </button>
+          ) : (
+            <button key="skip" type="button" className="secondary" onClick={skip}>
+              {preparing
+                ? 'Start now'
+                : !next
+                  ? 'Finish'
+                  : rest
+                    ? 'Skip rest'
+                    : main
+                      ? strength
+                        ? 'Skip set'
+                        : 'Skip move'
+                      : cooling
+                        ? next.side === 2
+                          ? 'Switch sides'
+                          : 'Next stretch'
+                        : 'Skip'}
+              <ChevronRight size={16} />
+            </button>
+          )}
         </div>
-        <button className="link center" onClick={() => show('stop')}>
-          <CircleStop size={17} />
-          End workout
-        </button>
+        {cooling ? (
+          next && (
+            <button className="link center" onClick={() => saveSession({ ...state, feedback: true })}>
+              Finish
+            </button>
+          )
+        ) : (
+          <button className="link center" onClick={() => show('stop')}>
+            <CircleStop size={17} />
+            End workout
+          </button>
+        )}
       </div>
     </SheetFrame>
   )

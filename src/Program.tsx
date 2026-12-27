@@ -1,9 +1,10 @@
+import { loadText, planText, repText, targetText } from './strength'
 import { useState } from 'react'
 import { ChevronRight, Footprints, Trophy } from 'lucide-react'
 import { moves, workoutName } from './catalog'
 import { clock, pretty, shift, weekday } from './dates'
 import { adaptation, makePlan, minutes, program, scheduledFor, upcoming, weeklyStreak } from './engine'
-import { type Data, type PerformanceEntry } from './model'
+import { setCount, type Data, type Log, type PerformanceEntry } from './model'
 import { Heading, SheetFrame, useApp } from './ui'
 import { ResultActions, Victory } from './Victory'
 import { experience, xpGain, type Gain } from './experience'
@@ -12,12 +13,60 @@ import { feedback } from './sound'
 
 export function performanceText(set: PerformanceEntry) {
   return [
+    set.set && 'Set ' + set.set,
+    set.timed && set.timed + 's',
     set.held && set.held + 's held',
-    set.reps && set.reps + (set.reps === 1 ? ' rep' : ' reps'),
-    set.load && set.load + ' ' + set.unit,
+    set.reps && (set.set ? repText(set.move, set.reps) : set.reps + (set.reps === 1 ? ' rep' : ' reps')),
+    set.load && (set.set ? loadText(set.move, set.load, set.unit) : set.load + ' ' + set.unit),
   ]
     .filter(Boolean)
     .join(' · ')
+}
+export function SetReport({ log, showNext = false }: { log: Log; showNext?: boolean }) {
+  const { data, today } = useApp()
+  const targets =
+    showNext &&
+    log.plan.targets &&
+    !data.hold &&
+    log.complete &&
+    !log.swapped &&
+    !log.lighter &&
+    !log.difficult
+      ? makePlan(log.plan.id, data.profile, data.adjustment, data.history, today)
+      : undefined
+  if (!log.sets?.length) return null
+  if (!log.plan.targets)
+    return (
+      <div>
+        {log.sets.map((s, i) => (
+          <p key={i}>
+            {moves[s.move][0]} · {performanceText(s)}
+          </p>
+        ))}
+      </div>
+    )
+  return (
+    <div className="set-report">
+      {Array.from(new Set(log.sets.map((s) => s.move))).map((move) => {
+        const sets = log.sets!.filter((s) => s.move === move)
+        const next = targets?.targets?.[targets.exercises.indexOf(move)]
+        return (
+          <div key={move}>
+            <b>{moves[move][0]}</b>
+            {sets.map((s) => (
+              <span key={s.slot + '-' + s.set}>{performanceText(s)}</span>
+            ))}
+            {next && (
+              <small>
+                Next time · {targetText(move, next)}
+                {next.reason === 'load' ? ' if comfortable' : ''}
+              </small>
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
 }
 export function activity(data: Data, today: string) {
   const monday = shift(today, -weekday(today))
@@ -129,8 +178,8 @@ export function ProgramSheet() {
           )}
         </div>
         <p>
-          After the first two phases, comfortable sessions can add 5 seconds of work per minute. Hard
-          sessions reduce the pace. Skips never increase it.
+          Meet the target in every set to build reps. After two comfortable days at 12 reps with the same
+          dumbbells, try a small weight increase if available. Skips never increase difficulty.
         </p>
         {data.hold ? (
           <p className="notice">Training is on hold.</p>
@@ -138,8 +187,7 @@ export function ProgramSheet() {
           <div className="stack">
             <h3>Next training day · {pretty(next.date)}</h3>
             <p>
-              {workoutName(next.plan.id)} · {minutes(next.plan)} min · {next.plan.work}s work /{' '}
-              {60 - next.plan.work}s rest
+              {workoutName(next.plan.id)} · {minutes(next.plan)} min · {planText(next.plan)}
             </p>
           </div>
         )}
@@ -281,7 +329,7 @@ export function Summary({ day, gain }: { day?: string; gain?: Gain }) {
     log.day < today &&
     due !== 'flow' &&
     !data.history.some((entry) => entry.day === today && entry.complete)
-      ? { date: today, plan: makePlan(due, data.profile, data.adjustment) }
+      ? { date: today, plan: makePlan(due, data.profile, data.adjustment, data.history, today) }
       : upcoming(data, today)
   const count = data.history.filter((l) => l.complete).length
   const streak = weeklyStreak(data.history, today)
@@ -312,7 +360,11 @@ export function Summary({ day, gain }: { day?: string; gain?: Gain }) {
             <b className="display">{workoutName(log.plan.id)}</b>
             <span>
               {clock(log.seconds)} logged ·{' '}
-              {log.workSeconds === undefined ? log.plan.level : clock(log.workSeconds) + ' main work'}
+              {log.plan.targets
+                ? (log.sets?.length ?? 0) + '/' + setCount(log.plan) + ' sets'
+                : log.workSeconds === undefined
+                  ? log.plan.level
+                  : clock(log.workSeconds) + ' main work'}
             </span>
             {award && !data.hold && (
               <div className="award">
@@ -336,25 +388,25 @@ export function Summary({ day, gain }: { day?: string; gain?: Gain }) {
               <h3>
                 {workoutName(next.plan.id)} · {minutes(next.plan)} min
               </h3>
-              <p>{adaptation(data.profile, data.adjustment, 'right')}</p>
-              {log.plan.id !== 'flow' && !log.lighter && next.plan.work !== log.plan.work && (
-                <p>
-                  Work time changed from {log.plan.work}s to {next.plan.work}s per move.
-                </p>
-              )}
+              <p>
+                {next.plan.targets
+                  ? planText(next.plan)
+                  : adaptation(data.profile, data.adjustment, 'right')}
+              </p>
+              {!log.plan.targets &&
+                !next.plan.targets &&
+                log.plan.id !== 'flow' &&
+                !log.lighter &&
+                next.plan.work !== log.plan.work && (
+                  <p>
+                    Work time changed from {log.plan.work}s to {next.plan.work}s per move.
+                  </p>
+                )}
               {log.difficult && <p>{moves[log.difficult][0]} will be replaced with a gentler option.</p>}
             </div>
           )}
           {data.hold && <p>{adaptation(data.profile, data.adjustment, 'pain')}</p>}
-          {!!log.sets?.length && (
-            <div>
-              {log.sets.map((s) => (
-                <p key={s.move}>
-                  {moves[s.move][0]} · {performanceText(s)}
-                </p>
-              ))}
-            </div>
-          )}
+          <SetReport log={log} showNext={data.history[0] === log} />
         </div>
       </div>
       <ResultActions />

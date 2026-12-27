@@ -31,7 +31,7 @@ export const moves = {
     'Step gently to the side, reach forward, then bring your feet together. Switch sides and gradually widen your steps.',
   ],
   cool: [
-    'Cool down',
+    'Slow walk',
     'Walk at an easy pace and gradually slow down. Relax your shoulders and let your breathing settle. Take longer if you need it.',
   ],
   sit: [
@@ -157,6 +157,38 @@ export const moves = {
   kick: [
     'Standing hip extension',
     'Hold a stable support. Keeping your torso upright, extend one leg slightly behind you. Avoid arching your back. Lower and switch sides.',
+  ],
+  chestStretch: [
+    'Chest stretch',
+    'Stand tall. Lift your bent arms to a comfortable height. Ease your elbows back and gently draw your shoulder blades together. Hold without arching your back.',
+  ],
+  backStretch: [
+    'Upper back stretch',
+    'Stand tall with soft knees. Bring your hands together in front of your chest. Reach forward gently, letting your shoulder blades spread. Keep your neck relaxed.',
+  ],
+  shoulderStretch: [
+    'Shoulder stretch',
+    'Bring one arm across your chest. Support the upper arm with the other hand and draw it gently closer. Keep the shoulder down. Repeat on the other side.',
+  ],
+  sideStretch: [
+    'Side stretch',
+    'Stand with your feet hip-width apart. Slowly slide one hand down the outside of your thigh. Stop at a gentle stretch along the other side of your waist. Return upright and switch sides.',
+  ],
+  hamStretch: [
+    'Hamstring stretch',
+    'Place one heel a small step ahead, toes up. Soften your supporting knee. Tip forward from your hips until you feel a gentle stretch behind the front thigh. Stand up slowly and switch legs.',
+  ],
+  quadStretch: [
+    'Standing thigh stretch',
+    'Keep one hand on a wall. Bend the opposite knee and hold the ankle behind you if you can comfortably reach it. Keep knees close and hips level. Release slowly and switch legs.',
+  ],
+  calfStretch: [
+    'Calf stretch',
+    'Rest your hands on a wall. Step one foot back, pointing your toes forward. Gently bend the front knee while the back heel stays down. Switch legs.',
+  ],
+  hipStretch: [
+    'Knee to chest stretch',
+    'Lie on your back with both knees bent. Keep one foot planted and hold behind the opposite thigh. Gently draw that knee toward your chest. Ease the leg down and switch sides.',
   ],
   // Practice-only variations never enter a scheduled workout or a swap.
   diamond: [

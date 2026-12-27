@@ -1,3 +1,6 @@
+import { PlanMoves } from './PlanMoves'
+import { workoutEquipment } from './routine'
+import { planText } from './strength'
 import { MediaImage } from './MediaImage'
 import { useState } from 'react'
 import {
@@ -71,7 +74,7 @@ export function Week({ edit = false }: { edit?: boolean }) {
                   ? 'Completed'
                   : rest
                     ? 'Rest or stretch'
-                    : minutes(makePlan(id, data.profile, data.adjustment)) + ' min'}
+                    : minutes(makePlan(id, data.profile, data.adjustment, data.history, date)) + ' min'}
               </small>
             </button>
           )
@@ -113,11 +116,11 @@ const filters = {
   saved: 'Saved',
 }
 export function Workouts() {
-  const { data, open } = useApp()
+  const { data, open, today } = useApp()
   const [filter, setFilter] = useState('all')
   const [search, setSearch] = useState('')
   const found = workoutKeys.filter((id) => {
-    const plan = makePlan(id, data.profile, data.adjustment)
+    const plan = makePlan(id, data.profile, data.adjustment, data.history, today)
     const match =
       filter === 'all' ||
       (filter === 'saved'
@@ -157,7 +160,7 @@ export function Workouts() {
         </div>
         <div className="library">
           {found.map((id) => {
-            const plan = makePlan(id, data.profile, data.adjustment)
+            const plan = makePlan(id, data.profile, data.adjustment, data.history, today)
             return (
               <article key={id} className={'workout panel theme-' + workouts[id].type}>
                 <button className="cover" onClick={() => open({ kind: 'workout', id })}>
@@ -186,11 +189,12 @@ export function Workouts() {
 
 export function Details({ id }: { id: Workout }) {
   const [watch, setWatch] = useState<Move>()
-  const { data, start, open } = useApp()
+  const { data, start, open, today } = useApp()
   const current = data.active?.plan.id === id
-  const plan = current ? data.active!.plan : makePlan(id, data.profile, data.adjustment)
+  const plan = current
+    ? data.active!.plan
+    : makePlan(id, data.profile, data.adjustment, data.history, today)
   if (watch) return <Guide move={watch} back={() => setWatch(undefined)} />
-  const list: Move[] = ['march', 'prep', 'warm', ...plan.exercises, 'cool']
   return (
     <SheetFrame title="Workout details">
       <div className="form-body">
@@ -210,33 +214,17 @@ export function Details({ id }: { id: Workout }) {
         )}
         <p className="equipment">
           <Dumbbell size={18} />
-          {equipment(plan.exercises)}
+          {equipment(workoutEquipment(plan))}
         </p>
         <div className="stack tight">
-          <h3>
-            {plan.rounds} {plan.rounds === 1 ? 'round' : 'rounds'} · {plan.work}s work / {60 - plan.work}
-            s rest
-          </h3>
-          <p>Warm up once, repeat the five main moves, then cool down. Tap any move to practice.</p>
+          <h3>{planText(plan)}</h3>
+          {plan.layout?.format === 'circuit' && plan.rounds > 1 ? (
+            <p>Do each move once, then repeat the list.</p>
+          ) : (
+            plan.targets && <p>Finish all sets of one exercise before moving on.</p>
+          )}
         </div>
-        <div className="list">
-          {list.map((move, i) => (
-            <button className="option drill" key={i} onClick={() => setWatch(move)}>
-              <MediaImage thumbnail src={'/demos/' + move + '.webp'} alt="" />
-              <span>
-                {moves[move][0]}
-                <small>
-                  {i < 3
-                    ? 'Warm-up · ' + ['3 min', '90s', '90s'][i]
-                    : i === 8
-                      ? 'Cool down · 4 min'
-                      : 'Main · ' + plan.work + 's'}
-                </small>
-              </span>
-              <Play size={17} />
-            </button>
-          ))}
-        </div>
+        <PlanMoves plan={plan} watch={setWatch} />
         <button className="link" onClick={() => open({ kind: 'safety' })}>
           Training safety
           <ChevronRight size={16} />

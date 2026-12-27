@@ -19,6 +19,7 @@ import {
   begin,
   finish,
   makePlan,
+  timedPlan,
   mealTotals,
   minutes,
   nextAdjustment,
@@ -45,7 +46,8 @@ const seed = fresh(day)
 // Exercise all three rounds in the 25-minute timer and completion fixtures.
 seed.profile.minutes = 25
 const profile = seed.profile
-const plan = makePlan('ignition', profile, 0)
+// Simulate persisted pre-strength sessions for timer and representative-set compatibility.
+const plan = timedPlan('ignition', profile, 0)
 const state = begin(plan)
 
 test('personal priorities lead every third scheduled session and keep rest days and other builds intact', () => {
@@ -253,9 +255,9 @@ test('walking earns a capped reward and editing a date cannot farm XP', () => {
   assert.equal(experience(diary, day).xp, 0)
 })
 
-test('all 40 demos have cues, unique library entries and alternatives respecting limits', () => {
+test('all 48 demos have cues, unique library entries and alternatives respecting limits', () => {
   const listed = Object.values(movementGroups).flat()
-  assert.equal(listed.length, 40)
+  assert.equal(listed.length, 48)
   assert.deepEqual(listed.slice().sort(), Object.keys(moves).sort())
   const restricted = { ...profile, standing: true, gentle: true, upper: 0 as const, lower: 0 as const }
   for (const m of listed) {
@@ -383,12 +385,12 @@ test('all three builds use different rotations, rest dates and rolling local wee
   assert.equal(shift(day, 5), '2027-01-01')
   assert.equal(weekday('2026-12-28'), 0)
 })
-test('every workout fits its time budget at every level and feedback setting', () => {
+test('every timed circuit fits its time budget at every level and feedback setting', () => {
   for (const id of workoutKeys)
     for (const level of levels)
       for (const length of lengths)
         for (const adjustment of [-2, -1, 0, 1, 2]) {
-          const next = makePlan(id, { ...profile, level, minutes: length }, adjustment)
+          const next = timedPlan(id, { ...profile, level, minutes: length }, adjustment)
           const stages = sequence(next)
           assert.equal(minutes(next), id === 'flow' ? 15 : length)
           assert.equal(

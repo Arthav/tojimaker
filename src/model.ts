@@ -1,3 +1,4 @@
+import { preparations, stretches, cooldownStages, setOrder } from './routine'
 import { z } from 'zod'
 import { moves, workouts, builds, priorities, type Move } from './catalog'
 import { localDay, weekday } from './dates'
@@ -75,17 +76,75 @@ export const setupChoices = profile
   })
 const adjustment = z.int().min(-2).max(2)
 const workout = enumKeys(workouts)
-const plan = z.object({
-  id: workout,
-  work: z.int().min(10).max(50),
-  rounds: z.int().min(1).max(4),
-  exercises: z.array(move).length(5),
-  level: z.enum(levels),
-  build: enumKeys(builds),
+const performance = z.object({
+  move,
+  // Only set-based workouts have a slot and an ordinal. Older entries are examples.
+  slot: z.int().min(0).max(4).optional(),
+  set: z.int().min(1).max(3).optional(),
+  timed: z.int().positive().max(60).optional(),
+  plannedSeconds: z.int().min(10).max(45).optional(),
+  held: z.int().min(1).max(999).optional(),
+  reps: z.int().positive().max(999).optional(),
+  load: z.number().positive().max(999).optional(),
+  unit: z.enum(units),
 })
+const target = z
+  .object({
+    sets: z.int().min(1).max(3),
+    reps: z.int().min(1).max(20).optional(),
+    seconds: z.int().min(10).max(45).optional(),
+    unit: z.enum(units),
+    load: z.number().positive().max(999).optional(),
+    reason: z.enum(['start', 'add', 'repeat', 'ease', 'load', 'return']),
+  })
+  .refine((t) => !!t.reps !== !!t.seconds)
+export type Target = z.infer<typeof target>
+const plan = z
+  .object({
+    id: workout,
+    // Absence preserves the exact timing of a saved v1 circuit, even for the same workout ID.
+    targets: z.array(target).min(3).max(5).optional(),
+    // Persist the format and guidance so a resumed workout keeps the same cursor.
+    layout: z
+      .object({
+        format: z.enum(['circuit', 'straight', 'mobility']),
+        minutes: z.literal(lengths),
+        warmup: z.array(z.enum(preparations)).length(3),
+        cooldown: z.array(z.enum(stretches)).length(3),
+      })
+      .optional(),
+    work: z.int().min(10).max(50),
+    rounds: z.int().min(1).max(4),
+    exercises: z.array(move).min(3).max(5),
+    level: z.enum(levels),
+    build: enumKeys(builds),
+  })
+  .refine((p) => {
+    if (p.targets && p.targets.length !== p.exercises.length) return false
+    const circuit = p.layout?.format === 'circuit' && !!p.targets
+    const shortCircuit = circuit && p.layout?.minutes === 15 && p.rounds === 2
+    if (p.exercises.length !== (shortCircuit ? 3 : 5)) return false
+    if (!p.layout) return true
+    if (p.layout.format === 'straight' && !p.targets) return false
+    if ((p.layout.format === 'mobility') !== (p.id === 'flow')) return false
+    if (!!p.targets === ['rush', 'tempo', 'flow'].includes(p.id)) return false
+    if (!p.targets && p.layout.minutes !== 10 + p.rounds * p.exercises.length) return false
+    if (p.layout.format === 'mobility' && p.rounds !== 1) return false
+    if (circuit && p.layout.minutes === 15 && p.rounds > 2) return false
+    if (circuit && !p.targets!.every((t) => t.sets === p.rounds)) return false
+    return new Set(p.layout.cooldown).size === 3 && new Set(p.layout.warmup).size === 3
+  })
+  .refine(
+    (p) =>
+      !p.targets ||
+      p.targets.every(
+        (t, i) => !!t.seconds === isTimed(p.exercises[i]) && (!t.load || weighted(p.exercises[i])),
+      ),
+  )
 const active = z
   .object({
     plan,
+    entries: z.array(performance).max(15).optional(),
     index: z.int().nonnegative(),
     left: z.int().min(0).max(240),
     elapsed: z.int().min(0).max(86400),
@@ -98,7 +157,26 @@ const active = z
     finishedOn: day.optional(),
     endedEarly: z.boolean(),
   })
-  .refine((s) => s.index < s.plan.rounds * 10 + 4)
+  .refine((s) => {
+    const n = s.plan.targets ? setCount(s.plan) * 2 - 1 : s.plan.rounds * s.plan.exercises.length * 2
+    const finish = cooldownStages(s.plan)
+    const index = s.index - 3 - n
+    return index < 0 || (index < finish.length && s.left <= finish[index].seconds)
+  })
+  .refine((s) => {
+    if (!s.plan.targets) return !s.entries?.length
+    // A paused backup may contain gaps, but cannot pre-log later sets or log a set twice.
+    const slots = setOrder(s.plan.targets, s.plan.layout?.format)
+    let last = -1
+    for (const e of s.entries ?? []) {
+      const index = slots.findIndex(({ slot, set }) => e.slot === slot && e.set === set)
+      if (index <= last || index * 2 + 3 >= s.index) return false
+      last = index
+    }
+    const current = slots[(s.index - 3) / 2]
+    if (current && s.left > (s.plan.targets[current.slot]?.seconds ?? 0)) return false
+    return (s.workSeconds ?? 0) <= 45 * Math.max(0, Math.floor((s.index - 3) / 2) + 1)
+  })
 const meal = z.object({
   id: z.string().min(1).max(80),
   day,
@@ -106,13 +184,6 @@ const meal = z.object({
   name: z.string().trim().min(1).max(80),
   kcal: z.int().min(0).max(30000),
   protein: z.number().min(0).max(2000),
-})
-const performance = z.object({
-  move,
-  held: z.int().min(1).max(999).optional(),
-  reps: z.int().positive().max(999).optional(),
-  load: z.number().positive().max(999).optional(),
-  unit: z.enum(units),
 })
 const practice = performance.extend({ day })
 const entry = z.object({
@@ -127,7 +198,7 @@ const entry = z.object({
   difficult: move.optional(),
   lighter: z.boolean().optional(),
   swapped: z.boolean().optional(),
-  sets: z.array(performance).max(5).optional(),
+  sets: z.array(performance).max(15).optional(),
 })
 export const schema = z
   .object({
@@ -153,7 +224,14 @@ export const schema = z
   })
   .transform((data) => {
     // Early v1 builds could credit a zero-second manual preview. Preserve the notes.
-    for (const log of data.history) if (log.seconds === 0) log.complete = false
+    for (const log of data.history) {
+      if (
+        log.plan.targets
+          ? log.rating === 'pain' || !hasSetEvidence(log.plan, log.sets, log.swapped)
+          : log.seconds === 0
+      )
+        log.complete = false
+    }
     if (data.history.length && data.history.every((log) => !log.complete) && data.adjustment > 0)
       data.adjustment = 0
     return data
@@ -229,6 +307,38 @@ export function latestWeight(weights: Data['weights'], day: string) {
 }
 export const weighted = (move: Move) => ['press', 'goblet', 'deadlift', 'row', 'curl'].includes(move)
 export const isHold = (move: Move) => ['brace', 'plank', 'kneel', 'hang'].includes(move)
+export const setCount = (plan: Plan) => plan.targets?.reduce((n, t) => n + t.sets, 0) ?? 0
+
+// Count each scheduled set exactly once. Reps can never be inferred from elapsed time.
+export function hasSetEvidence(plan: Plan, entries: PerformanceEntry[] = [], swapped = false) {
+  if (!plan.targets || entries.length !== setCount(plan)) return false
+  const targets = plan.targets
+  return setOrder(targets, plan.layout?.format).every(({ slot, set }, i) => {
+    const t = targets[slot]
+    const e = entries[i]
+    if (e.slot !== slot || e.set !== set) return false
+    // A mid-exercise swap can change the prescription for the remaining sets only.
+    const earlier = swapped && set < t.sets
+    if (!earlier && e.move !== plan.exercises[slot]) return false
+    if (isTimed(e.move)) {
+      const duration = isHold(e.move) ? e.held : e.timed
+      if (!duration || e.reps || e.load || (e.held && e.timed)) return false
+      // A player can swap back to the same move at a different duration. Older
+      // journals only recorded the final target and the actual completed time.
+      if (e.plannedSeconds !== undefined && e.plannedSeconds !== duration) return false
+      if (!earlier || (!e.plannedSeconds && e.move === plan.exercises[slot])) {
+        if (duration !== t.seconds) return false
+      }
+    } else if (!e.reps || e.timed || e.held || (weighted(e.move) ? !e.load : !!e.load)) return false
+    return true
+  })
+}
+export const isTimed = (move: Move) =>
+  isHold(move) ||
+  move.endsWith('Stretch') ||
+  ['march', 'taps', 'stride', 'skate', 'box', 'balance', 'roll', 'warm', 'prep', 'cool'].includes(move)
+export const perSide = (move: Move) =>
+  ['kick', 'lift', 'split', 'reach', 'crunch', 'bug', 'dog'].includes(move)
 export const movementLimits = (p: Profile) =>
   [
     p.standing && 'Standing only',
@@ -244,10 +354,22 @@ export const equipment = (list: Move[]) =>
     list.some((key) => ['hang', 'negative', 'pullup'].includes(key)) && 'fixed pull-up bar',
     list.includes('negative') && 'stable platform',
     list.includes('sit') && 'sturdy chair',
-    list.some((key) => ['wall', 'brace', 'slide', 'sit'].includes(key)) && 'wall',
+    list.some((key) => ['wall', 'brace', 'slide', 'sit', 'calfStretch', 'quadStretch'].includes(key)) &&
+      'wall',
     list.some((key) => ['calf', 'balance', 'lift', 'kick'].includes(key)) && 'stable support',
     list.some((key) =>
-      ['knee', 'push', 'press', 'bridge', 'bug', 'dog', 'plank', 'kneel', 'diamond'].includes(key),
+      [
+        'knee',
+        'push',
+        'press',
+        'bridge',
+        'bug',
+        'dog',
+        'plank',
+        'kneel',
+        'diamond',
+        'hipStretch',
+      ].includes(key),
     ) && 'floor space',
   ]
     .filter(Boolean)

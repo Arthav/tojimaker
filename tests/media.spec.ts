@@ -46,7 +46,7 @@ test('portraits and a distinct exercise preview stay visible when posters and vi
     expect(urls.every((url) => url.includes('data:image/webp'))).toBe(true)
     await page.getByRole('button', { name: 'Explore first' }).click()
     await page.getByRole('button', { name: 'Exercise guide' }).click()
-    await expect(page.locator('.drill-grid img')).toHaveCount(40)
+    await expect(page.locator('.drill-grid img')).toHaveCount(48)
     await expect(page.locator('.drill-grid img').first()).toHaveAttribute('src', /^data:image\/webp/)
     expect(demos.size).toBe(0)
     await page.getByRole('button', { name: 'Wall push-up', exact: true }).click()

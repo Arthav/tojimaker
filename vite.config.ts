@@ -37,6 +37,8 @@ async function previews() {
 }
 
 export default defineConfig(async ({ isPreview }): Promise<UserConfig> => ({
+  // Cache the backup validator separately from changes to the training engine and UI.
+  build: { rollupOptions: { output: { manualChunks: { validation: ['zod'] } } } },
   plugins: [
     react(),
     {

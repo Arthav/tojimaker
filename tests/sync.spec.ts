@@ -1,7 +1,7 @@
 import { continueThrough, toSessionLength } from './setup'
 import { test, expect } from '@playwright/test'
 import { fresh, storageKey } from '../src/model'
-import { advance, begin, finish, makePlan, sequence } from '../src/engine'
+import { advance, begin, finish, timedPlan, sequence } from '../src/engine'
 import { localDay } from '../src/dates'
 
 test('changes made in another tab are visible before any later writes', async ({ page, context }) => {
@@ -62,7 +62,7 @@ test('move a full v1 backup to a new site without changing the original', async 
     protein: 12,
   })
   original.saved = ['ignition']
-  const plan = makePlan('ignition', original.profile, 0)
+  const plan = timedPlan('ignition', original.profile, 0)
   const stages = sequence(plan)
   const completed = advance(begin(plan), stages, 3600)
   Object.assign(original, finish(original, completed, today, 'hard', 'Add rest'))

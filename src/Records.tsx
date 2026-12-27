@@ -81,7 +81,7 @@ export function RecordPreview() {
           <button className="record-row" onClick={() => open({ kind: 'records' })}>
             <Trophy size={23} />
             <span className="grow">
-              Track your first set<small>Log reps or a hold in Skills or workout feedback.</small>
+              Track your first set<small>Log reps or a hold in a workout or in Skills.</small>
             </span>
             <ChevronRight size={16} />
           </button>
@@ -252,8 +252,8 @@ export function RecordSheet({ series }: { series?: string }) {
         <div className="stack">
           <h3>All-time bests</h3>
           <p>
-            Compare reps at the same weight and interval, or weight for the same reps and interval. Skill
-            practice counts separately.
+            Compare your best set at the same weight or your heaviest weight for the same reps. Timed
+            intervals and skill practice count separately.
           </p>
           {list.length ? (
             <div className="record-list">
@@ -264,8 +264,8 @@ export function RecordSheet({ series }: { series?: string }) {
           ) : (
             <div className="stack">
               <p>
-                Log a set after a completed workout or in the skill tree. For dumbbell moves, include
-                both reps and weight.
+                Log a set during a workout or in the skill tree. For dumbbell moves, include both reps
+                and weight.
               </p>
               <button className="primary" onClick={() => go('Skills')}>
                 Open skill tree

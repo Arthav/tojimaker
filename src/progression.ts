@@ -89,9 +89,10 @@ export type Series = {
 
 export function records(data: Pick<Data, 'history' | 'practice'>, today: string) {
   const series = new Map<string, Series>()
-  function add(set: PerformanceEntry, source: Log | Practice, interval?: number) {
+  function add(set: PerformanceEntry, source: Log | Practice, interval?: number | 'sets') {
     const { move, reps, load, held, unit } = set
-    const time = interval ? interval + 's interval' : 'Skill practice'
+    const time =
+      interval === 'sets' ? 'Strength sets' : interval ? interval + 's interval' : 'Skill practice'
     // Canonical tenths of a pound keep 5 kg and 11.0 lb together while separating 11.1 lb.
     const weight = load && (unit === 'kg' ? formatWeight(load, 'lb') : load)
     function track(
@@ -106,6 +107,16 @@ export function records(data: Pick<Data, 'history' | 'practice'>, today: string)
       if (!current) {
         series.set(key, { key, move, metric, context, points: [point], best: point })
       } else {
+        // Compare the best matching set of each workout, never two sets within one workout.
+        const prior = current.points.at(-1)
+        if (interval === 'sets' && prior?.source === source) {
+          if (value <= prior.value) return
+          current.points.pop()
+          if (current.best === prior) {
+            point.previous = prior.previous
+            current.best = point
+          }
+        }
         if (value > current.best.value) {
           point.previous = current.best.value
           current.best = point
@@ -114,7 +125,7 @@ export function records(data: Pick<Data, 'history' | 'practice'>, today: string)
       }
     }
     if (isHold(move)) {
-      if (held && (!interval || held <= interval)) track('seconds', held, 0, time)
+      if (held && (!interval || interval === 'sets' || held <= interval)) track('seconds', held, 0, time)
       return
     }
     if (!reps || (weighted(move) && !load)) return
@@ -132,7 +143,8 @@ export function records(data: Pick<Data, 'history' | 'practice'>, today: string)
     if (!eligible(log, today)) continue
     const remaining = new Set(log.plan.exercises)
     for (const set of log.sets ?? []) {
-      if (remaining.delete(set.move)) add(set, log, log.plan.work)
+      if (log.plan.targets) add(set, log, 'sets')
+      else if (remaining.delete(set.move)) add(set, log, log.plan.work)
     }
   }
   for (const practice of chronological(data.practice ?? [])) {

@@ -1,8 +1,8 @@
-import { continueThrough, toSchedule, toSessionLength } from './setup'
+import { finishIgnition, continueThrough, toSchedule, toSessionLength } from './setup'
 import { expect, test, type Page } from '@playwright/test'
 import { fresh, storageKey, type Data } from '../src/model'
 import { localDay, shift, weekNames, weekday } from '../src/dates'
-import { advance, begin, finish, makePlan, sequence } from '../src/engine'
+import { advance, begin, finish, timedPlan, sequence } from '../src/engine'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const click = (page: Page, name: string) => button(page, name).click()
@@ -132,7 +132,8 @@ test('level up, re-open a summary, record a walk and edit it without duplicating
   await expect(page.locator('.xp-status')).toContainText('100 XP to level 2')
   await page.locator('.quest').filter({ hasText: 'Full Body Ignition' }).click()
   await click(page, 'Start session')
-  await page.clock.runFor(905300)
+  await click(page, 'Start now')
+  await finishIgnition(page)
   await click(page, 'Just right')
   await click(page, 'Save feedback')
   await expect(page.locator('.xp-reward')).toContainText('Level up')
@@ -164,7 +165,7 @@ test('an existing profile or restored backup skips setup and automatically gets 
   let legacy = fresh(day)
   legacy.profile.configured = true
   legacy.profile.anchor = shift(day, -5)
-  const plan = makePlan('forge', legacy.profile, 0)
+  const plan = timedPlan('forge', legacy.profile, 0)
   const complete = advance(begin(plan), sequence(plan), 1500)
   for (const offset of [-4, -3, -2, -1]) {
     legacy = { ...legacy, ...finish(legacy, complete, shift(day, offset), 'right', '') }
@@ -280,7 +281,7 @@ test('guided setup can be reopened and cancelled or saved without losing the exi
   data.profile.started = shift(date, -25)
   data.profile.anchor = shift(date, -25)
   data.profile.weeks = 12
-  const p = makePlan('ignition', data.profile, 0)
+  const p = timedPlan('ignition', data.profile, 0)
   Object.assign(data, finish(data, advance(begin(p), sequence(p), 1800), date, 'hard', 'Prior notes'))
   await page.goto('/')
   await page.evaluate(
@@ -302,7 +303,15 @@ test('guided setup can be reopened and cancelled or saved without losing the exi
   await click(page, '12-week program')
   await expect(button(page, '12 weeks')).toHaveAttribute('aria-pressed', 'true')
   await click(page, 'Preview plan')
-  await expect(page.locator('.first-quest')).toContainText('20s work / 40s rest')
+  await expect(page.locator('.first-quest')).toContainText('2 rounds')
+  await expect(page.locator('.first-quest .round-header')).toHaveText('Each round')
+  await expect(
+    page
+      .locator('.quest-moves small')
+      .filter({ hasText: /^6 reps$/ })
+      .first(),
+  ).toBeVisible()
+  await expect(page.locator('.quest-moves small').filter({ hasText: /^20s$/ }).first()).toBeVisible()
   await click(page, 'Save my plan')
   const saved = await snapshot(page)
   expect(saved.profile.started).toEqual(data.profile.started)

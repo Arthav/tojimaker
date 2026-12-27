@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 import { readFileSync } from 'node:fs'
 import { shift } from '../src/dates'
-import { advance, begin, finish, makePlan, sequence } from '../src/engine'
+import { advance, begin, finish, timedPlan, sequence } from '../src/engine'
 import { fresh, storageKey, type Data } from '../src/model'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -12,7 +12,7 @@ const read = (page: Page): Promise<Data> =>
 function player(dates: number[] = []) {
   const data = fresh()
   data.profile.configured = true
-  const plan = makePlan('ignition', data.profile, 0)
+  const plan = timedPlan('ignition', data.profile, 0)
   const full = advance(begin(plan), sequence(plan), 1800)
   for (const offset of dates) {
     Object.assign(data, finish(data, full, shift(data.profile.anchor, offset), 'right', ''))
