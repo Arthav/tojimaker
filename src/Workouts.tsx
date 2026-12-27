@@ -10,7 +10,16 @@ import {
   Search,
   SlidersHorizontal,
 } from 'lucide-react'
-import { banner, moves, workouts, workoutKeys, workoutName, type Workout, type Move } from './catalog'
+import {
+  banner,
+  matchesSearch,
+  moves,
+  workouts,
+  workoutKeys,
+  workoutName,
+  type Workout,
+  type Move,
+} from './catalog'
 import { pretty, shift } from './dates'
 import { makePlan, minutes, scheduledFor } from './engine'
 import { equipment } from './model'
@@ -114,13 +123,7 @@ export function Workouts() {
         : id === 'flow'
           ? filter === id
           : workouts[id].type === filter)
-    return (
-      match &&
-      [workoutName(id), ...plan.exercises.map((m) => moves[m][0])]
-        .join(' ')
-        .toLowerCase()
-        .includes(search.trim().toLowerCase())
-    )
+    return match && matchesSearch(search, workoutName(id), ...plan.exercises.map((m) => moves[m][0]))
   })
   return (
     <>

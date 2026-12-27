@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const tap = (p: Page, name: string) => button(p, name).tap()
+const tab = (p: Page, name: string) => p.getByRole('link', { name, exact: true }).tap()
 
 async function guided(page: Page) {
   await page.goto('/')
@@ -11,6 +12,31 @@ async function guided(page: Page) {
   await tap(page, 'Preview plan')
   await tap(page, 'Save my plan')
 }
+
+test('exercise and workout search accept spaces, hyphens and plurals', async ({ page }) => {
+  await guided(page)
+  await page.getByRole('button', { name: /^Exercise guide/ }).tap()
+  const variants = ['pushups', 'Push ups', 'PUSH-UP', 'pushup', 'push up', 'push‑ups']
+  const guide = page.getByRole('dialog')
+  for (const term of variants) {
+    await guide.getByRole('searchbox').fill(term)
+    await expect(guide.getByRole('button', { name: /push-up/i })).toHaveCount(4)
+  }
+  await guide.getByRole('searchbox').fill('squats')
+  await expect(guide.getByRole('button', { name: /squat/i })).toHaveCount(3)
+  await guide.getByRole('searchbox').fill('marches')
+  await expect(guide.getByRole('button', { name: /march/i })).toHaveCount(2)
+  await guide.getByRole('searchbox').fill('wall push-up bodyweight')
+  await expect(button(page, 'Wall push-up')).toBeVisible()
+  await tap(page, 'Close')
+  await tab(page, 'Workouts')
+  for (const term of variants) {
+    await page.getByRole('searchbox').fill(term)
+    await expect(page.getByRole('article')).toHaveCount(3)
+  }
+  await tap(page, 'Cardio')
+  await expect(page.getByRole('article')).toHaveCount(0)
+})
 
 test('Back, Forward and refresh preserve setup choices until save', async ({ page }) => {
   await page.goto('/')

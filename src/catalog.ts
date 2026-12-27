@@ -5,6 +5,15 @@ export const builds = {
 } as const
 export type Build = keyof typeof builds
 export const buildKeys = Object.keys(builds) as Build[]
+
+// Both libraries accept common spellings such as "push ups", "push-ups" and "pushups".
+const searchKey = (value: string) => value.toLowerCase().replace(/[\s\p{Dash_Punctuation}]+/gu, '')
+export function matchesSearch(query: string, ...fields: string[]) {
+  const key = searchKey(query)
+  const singular = key.length > 3 ? key.replace(/(ss|ch|sh|x)es$/, '$1').replace(/([^s])s$/, '$1') : key
+  return searchKey(fields.join(' ')).includes(singular)
+}
+
 export const portrait = (build: Build, style: number, avatar = false) =>
   '/art/' + build + style + (avatar ? '-avatar' : '') + '.webp'
 

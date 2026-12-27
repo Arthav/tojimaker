@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowRight, CirclePlay, Maximize2, Pause, Play, RotateCcw, Search } from 'lucide-react'
-import { moves, type Move } from './catalog'
+import { matchesSearch, moves, type Move } from './catalog'
 import { coaching, movementGroups, substitutions } from './coaching'
 import { equipment } from './model'
 import { SheetFrame, useApp } from './ui'
@@ -207,11 +207,7 @@ export function MovementLibrary() {
   const found = Object.entries(movementGroups)
     .map(([name, items]) => ({
       name,
-      items: items.filter((k) =>
-        (name + ' ' + moves[k][0] + ' ' + equipment([k]))
-          .toLowerCase()
-          .includes(query.toLowerCase().trim()),
-      ),
+      items: items.filter((k) => matchesSearch(query, name, moves[k][0], equipment([k]))),
     }))
     .filter((g) => g.items.length)
   return (
