@@ -207,7 +207,7 @@ test('responsive layouts and simulated system insets keep navigation and workout
   ]) {
     await page.setViewportSize({ width, height })
     await page.evaluate((n) => document.documentElement.style.setProperty('--bottom', n + 'px'), inset)
-    for (const screen of ['Home', 'Workouts', 'Progress', 'Nutrition']) {
+    for (const screen of ['Home', 'Workouts', 'Skills', 'Progress', 'Nutrition']) {
       await nav(page, screen)
       await expect(page.locator('nav [aria-current]')).toHaveText(screen)
       const overflow = await page.evaluate(

@@ -15,7 +15,7 @@ async function configure(p: Page, firstVisit = true) {
   await click(p, '15 min')
 }
 
-test('all 35 illustrated loops play without a connection and support seeking and slow practice', async ({
+test('all 40 illustrated loops play without a connection and support seeking and slow practice', async ({
   page,
   context,
 }) => {
@@ -27,7 +27,7 @@ test('all 35 illustrated loops play without a connection and support seeking and
   await page.reload()
   await click(page, 'Explore first')
   await page.locator('.learn-link').click()
-  await expect(page.locator('.drill-grid button')).toHaveCount(35)
+  await expect(page.locator('.drill-grid button')).toHaveCount(40)
   const search = page.getByRole('searchbox')
   await search.fill('Glute bridge')
   await expect(page.locator('.drill-grid button')).toHaveCount(1)

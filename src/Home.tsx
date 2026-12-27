@@ -11,7 +11,9 @@ import {
   Scale,
   SlidersHorizontal,
 } from 'lucide-react'
-import { banner, buildKeys, builds, portrait, workoutName, workouts, type Workout } from './catalog'
+import { banner, buildKeys, builds, workoutName, workouts, type Workout } from './catalog'
+import { character } from './experience'
+import { feedback } from './sound'
 import { formatWeight, latestWeight } from './model'
 import { makePlan, mealTotals, scheduledFor } from './engine'
 import { pretty } from './dates'
@@ -34,7 +36,10 @@ function Hero({ items }: { items: Workout[] }) {
   const id = active?.plan.id ?? items[index]
   const routine = workouts[id]
   const plan = active?.plan ?? (!index && completed ? completed.plan : makePlan(id, profile, adjustment))
-  const next = (delta: number) => setIndex((i) => (i + delta + items.length) % items.length)
+  const next = (delta: number) => {
+    feedback('select')
+    setIndex((i) => (i + delta + items.length) % items.length)
+  }
   const label = active?.feedback
     ? 'Feedback pending'
     : active
@@ -127,6 +132,7 @@ function Hero({ items }: { items: Workout[] }) {
 
 function Targets() {
   const {
+    look,
     data: { profile, active },
     update,
     open,
@@ -166,7 +172,7 @@ function Targets() {
                 )
               }}
             >
-              <img src={portrait(key, profile.style)} alt="" />
+              <img src={character(key, profile.style, look.letter)} alt="" />
               {selected && (
                 <span className="tick">
                   <Check size={16} strokeWidth={3.4} />

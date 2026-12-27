@@ -13,6 +13,7 @@ import { adaptation, makePlan, minutes, recoveryMessage, scheduledFor } from './
 import { fresh, schema, type Data } from './model'
 import { AdjustPlanButton, ProfileSummary } from './Profile'
 import { SheetFrame, useApp } from './ui'
+import { SoundSettings } from './sound'
 
 export function Settings({
   replace,
@@ -55,6 +56,7 @@ export function Settings({
                 days of water logs · {pending.saved.length} saved workouts
                 {' · ' + Object.keys(pending.walks ?? {}).length + ' walking days'}
                 {pending.active && ' · 1 unfinished workout'}
+                {!!pending.practice?.length && ' · ' + pending.practice.length + ' skill entries'}
               </p>
             )}
             <p>
@@ -116,6 +118,7 @@ export function Settings({
         ) : (
           <>
             <ProfileSummary />
+            <SoundSettings />
             <div className="list">
               <AdjustPlanButton />
               {!data.active && !data.hold && (

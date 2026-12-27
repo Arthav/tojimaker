@@ -2,12 +2,33 @@ import { createCanvas } from '@napi-rs/canvas'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { renderer } from './illustrate.mjs'
+import { renderer, badge } from './illustrate.mjs'
 import { durations } from './pose.mjs'
 const args = process.argv.slice(2)
 const fn = args[0]
 const selected = args.length > 1 ? args.slice(1) : Object.keys(durations)
-if (fn === 'review') {
+if (fn === 'badges') {
+  mkdirSync('public/skills', { recursive: true })
+  const poses = {
+    wall: 0.35,
+    knee: 0.05,
+    push: 0.12,
+    diamond: 0.39,
+    sit: 0,
+    squat: 0.5,
+    pulse: 0.31,
+    goblet: 0.28,
+    brace: 0.1,
+    kneel: 0.1,
+    plank: 0.1,
+    hang: 0.5,
+    negative: 0.43,
+    pullup: 0.49,
+  }
+  for (const [move, t] of Object.entries(poses)) {
+    writeFileSync('public/skills/' + move + '.webp', badge(move, t).toBuffer('image/webp', 93))
+  }
+} else if (fn === 'review') {
   mkdirSync('.review/poses', { recursive: true })
   const frame = renderer(480)
   for (let n = 0; n < selected.length; n += 7) {
@@ -78,5 +99,5 @@ if (fn === 'review') {
   }
 } else
   console.log(
-    'Usage: node scripts/clips.mjs review|build [move names]. Set FFMPEG_PATH for a custom encoder.',
+    'Usage: node scripts/clips.mjs badges|review|build [move names]. Set FFMPEG_PATH for a custom encoder.',
   )

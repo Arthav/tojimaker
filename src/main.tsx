@@ -1,7 +1,20 @@
-import { StrictMode, useEffect, useState } from 'react'
+import { StrictMode, useEffect, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Bell, ChartNoAxesCombined, ChevronDown, Dumbbell, Flame, House, Utensils } from 'lucide-react'
-import { portrait, type Workout } from './catalog'
+import {
+  Bell,
+  ChartNoAxesCombined,
+  ChevronDown,
+  Dumbbell,
+  Flame,
+  House,
+  Utensils,
+  Waypoints,
+} from 'lucide-react'
+import type { Workout } from './catalog'
+import { character, equipped, experience } from './experience'
+import { SoundButton, useInteractionFeedback, pendingFeedback } from './sound'
+import { Skills, SkillSheet, Evolution } from './Skills'
+import { RecordSheet } from './Records'
 import { localDay } from './dates'
 import { weeklyStreak } from './engine'
 import { readData, saveData, storageKey, type Data } from './model'
@@ -23,8 +36,9 @@ import './mobile.css'
 import './coach.css'
 import './journey.css'
 import './level.css'
+import './skills.css'
 
-const icons = [House, Dumbbell, Utensils, ChartNoAxesCombined]
+const icons = [House, Dumbbell, Waypoints, Utensils, ChartNoAxesCombined]
 const currentPage = () => pages.find((page) => location.hash === '#' + page.toLowerCase()) ?? 'Home'
 function App() {
   const [page, setPage] = useState(currentPage)
@@ -32,10 +46,20 @@ function App() {
   const [data, setData] = useState(initial.data)
   const [blocked, setBlocked] = useState(initial.error)
   const [error, setError] = useState(false)
-  const [sheet, open] = useState<Sheet>(null)
+  const [sheet, setSheet] = useState<Sheet>(null)
+  function open(next: Sheet) {
+    pendingFeedback(next ? 'open' : 'close')
+    setSheet(next)
+  }
   const [today, setToday] = useState(localDay)
   const [message, toast] = useState('')
   const { profile } = data
+  useInteractionFeedback()
+  const xp = useMemo(
+    () => experience({ history: data.history, walks: data.walks }, today),
+    [data.history, data.walks, today],
+  )
+  const look = equipped(xp.rank, data.outfit)
   const guided = sheet?.kind === 'setup' && !data.active && !data.hold
   const onboarding = guided || (!blocked && needsSetup(data))
   const stamp = today + '-' + data.history.length + '-' + profile.configured
@@ -43,6 +67,7 @@ function App() {
     setData((d) => ({ ...d, ...patch }))
   }
   function go(next: Page) {
+    pendingFeedback('page')
     open(null)
     location.hash = next.toLowerCase()
     window.scrollTo(0, 0)
@@ -70,7 +95,7 @@ function App() {
     const date = () => setToday(localDay())
     const hash = () => {
       setPage(currentPage())
-      open(null)
+      setSheet(null)
       window.scrollTo(0, 0)
     }
     // Read the latest value, since several changes may arrive together after tab suspension.
@@ -80,7 +105,7 @@ function App() {
       setBlocked(stored.error)
       if (!stored.error) {
         setData(stored.data)
-        if (!stored.data.active) open((s) => (s?.kind === 'session' ? null : s))
+        if (!stored.data.active) setSheet((s) => (s?.kind === 'session' ? null : s))
       }
     }
     const timer = setInterval(date, 30000)
@@ -104,7 +129,7 @@ function App() {
   }, [message])
   const streak = weeklyStreak(data.history, today)
   return (
-    <AppContext.Provider value={{ data, update, today, open, go, toast, start }}>
+    <AppContext.Provider value={{ data, update, today, open, go, toast, start, xp, look }}>
       {onboarding ? (
         <Onboarding error={error || blocked} guided={guided} />
       ) : (
@@ -139,6 +164,7 @@ function App() {
                 })}
               </nav>
               <div className="tools">
+                <SoundButton />
                 <button
                   className="streak"
                   aria-label={'Training streak, ' + streak + ' weeks'}
@@ -163,13 +189,17 @@ function App() {
                   aria-label="Profile and settings"
                   onClick={() => open({ kind: 'settings' })}
                 >
-                  <img alt="" src={portrait(profile.build, profile.style, true)} />
+                  <img
+                    alt=""
+                    src={character(profile.build, profile.style, look.letter, true)}
+                    style={{ borderColor: look.tint }}
+                  />
                   <ChevronDown size={16} />
                 </button>
               </div>
             </div>
           </header>
-          <main className="wrap">
+          <main className="wrap" key={page}>
             {(error || blocked) && (
               <div role="alert" className="notice">
                 Browser storage unavailable or unreadable. Changes are temporary. Export a backup before
@@ -178,6 +208,7 @@ function App() {
             )}
             {page === 'Home' && <Home />}
             {page === 'Workouts' && <Workouts />}
+            {page === 'Skills' && <Skills />}
             {page === 'Nutrition' && <Nutrition />}
             {page === 'Progress' && <Progress />}
           </main>
@@ -195,6 +226,9 @@ function App() {
           )}
           {sheet?.kind === 'workout' && <Details id={sheet.id} />}
           {sheet?.kind === 'level' && <LevelSheet />}
+          {sheet?.kind === 'skill' && <SkillSheet key={sheet.move} move={sheet.move} />}
+          {sheet?.kind === 'evolution' && <Evolution fromLevel={sheet.fromLevel} />}
+          {sheet?.kind === 'records' && <RecordSheet series={sheet.series} />}
           {sheet?.kind === 'session' && data.active && (
             <Session state={data.active} launch={sheet.launch} settings={sheet.settings} />
           )}

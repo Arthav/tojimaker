@@ -121,7 +121,19 @@ export function Film({ move, expand }: { move: Move; expand?: () => void }) {
   )
 }
 
-export function Guide({ move, back, children }: { move: Move; back: () => void; children?: ReactNode }) {
+export function Guide({
+  move,
+  back,
+  children,
+  footer,
+  before,
+}: {
+  move: Move
+  back: () => void
+  children?: ReactNode
+  footer?: ReactNode
+  before?: ReactNode
+}) {
   const { data } = useApp()
   const [alternative, view] = useState<Move>()
   if (alternative)
@@ -138,7 +150,9 @@ export function Guide({ move, back, children }: { move: Move; back: () => void; 
   return (
     <SheetFrame title={name} wide onBack={back} onClose={back}>
       <div className="form-body guide-body">
+        {before}
         <Film move={move} key={move} />
+        {footer && children}
         <div className="stack">
           <h3>{brief}</h3>
           <p>{equipment([move])}</p>
@@ -151,21 +165,24 @@ export function Guide({ move, back, children }: { move: Move; back: () => void; 
             <b>Form check</b> · {mistake}
           </p>
         </div>
-        {children || (
-          <button className="option drill" onClick={() => view(easier)}>
-            <img src={'/demos/' + easier + '.webp'} alt="" />
-            <span>
-              Try {moves[easier][0]}
-              <small>Watch an alternative</small>
-            </span>
-            <ArrowRight size={17} />
-          </button>
-        )}
+        {!footer &&
+          (children || (
+            <button className="option drill" onClick={() => view(easier)}>
+              <img src={'/demos/' + easier + '.webp'} alt="" />
+              <span>
+                Try {moves[easier][0]}
+                <small>Watch an alternative</small>
+              </span>
+              <ArrowRight size={17} />
+            </button>
+          ))}
       </div>
       <div className="sheet-foot">
-        <button className="primary" onClick={back}>
-          Done practicing
-        </button>
+        {footer || (
+          <button className="primary" onClick={back}>
+            Done practicing
+          </button>
+        )}
       </div>
     </SheetFrame>
   )

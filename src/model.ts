@@ -79,10 +79,12 @@ const meal = z.object({
 })
 const performance = z.object({
   move,
+  held: z.int().min(1).max(999).optional(),
   reps: z.int().positive().max(999).optional(),
   load: z.number().positive().max(999).optional(),
   unit: z.enum(units),
 })
+const practice = performance.extend({ day })
 const entry = z.object({
   day,
   plan,
@@ -111,6 +113,10 @@ export const schema = z
     walks: z.record(day, z.int().min(0).max(1440)).optional(),
     meals: z.array(meal),
     history: z.array(entry),
+    // Practice is separate from timed sessions and never awards workout credit.
+    practice: z.array(practice).optional(),
+    bar: z.boolean().optional(),
+    outfit: z.enum(['E', 'D', 'C', 'B', 'A', 'S']).optional(),
     saved: z.array(workout),
     active: active.nullable(),
     read: z.string().max(100),
@@ -123,6 +129,7 @@ export const schema = z
     return data
   })
 export type PerformanceEntry = z.infer<typeof performance>
+export type Practice = z.infer<typeof practice>
 export type Profile = z.infer<typeof profile>
 export type Plan = z.infer<typeof plan>
 export type Active = z.infer<typeof active>
@@ -190,16 +197,19 @@ export function latestWeight(weights: Data['weights'], day: string) {
     .at(-1)
   return date ? { day: date, value: weights[date] } : null
 }
+export const weighted = (move: Move) => ['press', 'goblet', 'deadlift', 'row', 'curl'].includes(move)
+export const isHold = (move: Move) => ['brace', 'plank', 'kneel', 'hang'].includes(move)
 export const equipment = (list: Move[]) =>
   [
-    list.some((key) => ['press', 'goblet', 'deadlift', 'row', 'curl'].includes(key))
-      ? 'Light dumbbells'
-      : 'Bodyweight',
+    list.some(weighted) ? 'Light dumbbells' : 'Bodyweight',
+    list.some((key) => ['hang', 'negative', 'pullup'].includes(key)) && 'fixed pull-up bar',
+    list.includes('negative') && 'stable platform',
     list.includes('sit') && 'sturdy chair',
     list.some((key) => ['wall', 'brace', 'slide', 'sit'].includes(key)) && 'wall',
     list.some((key) => ['calf', 'balance', 'lift', 'kick'].includes(key)) && 'stable support',
-    list.some((key) => ['knee', 'push', 'press', 'bridge', 'bug', 'dog', 'plank'].includes(key)) &&
-      'floor space',
+    list.some((key) =>
+      ['knee', 'push', 'press', 'bridge', 'bug', 'dog', 'plank', 'kneel', 'diamond'].includes(key),
+    ) && 'floor space',
   ]
     .filter(Boolean)
     .join(' · ')

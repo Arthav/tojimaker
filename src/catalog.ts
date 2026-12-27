@@ -149,6 +149,27 @@ export const moves = {
     'Standing hip extension',
     'Hold a stable support. Keeping your torso upright, extend one leg slightly behind you. Avoid arching your back. Lower and switch sides.',
   ],
+  // Practice-only variations never enter a scheduled workout or a swap.
+  diamond: [
+    'Diamond push-up',
+    'Bring your hands under your chest with thumbs and index fingers forming a diamond. Keep a straight line from head to heels. Lower with elbows close, then press up with control.',
+  ],
+  kneel: [
+    'Knee plank',
+    'Rest your forearms and knees on a mat. Place elbows under shoulders. Keep shoulders, hips and knees in line and breathe steadily.',
+  ],
+  hang: [
+    'Assisted hang',
+    'Use a secure overhead bar you can reach with both feet on the ground. Wrap your thumbs around the bar. Keep your feet planted and your shoulders engaged as you gently let your arms take some weight.',
+  ],
+  negative: [
+    'Negative pull-up',
+    'Use a fixed bar and stable platform. Step up to start with your chin over the bar and both hands gripping securely. Lift your feet clear and lower slowly until your arms straighten. Return to the platform between reps.',
+  ],
+  pullup: [
+    'Pull-up',
+    'Take a secure overhand grip on a fixed bar, thumbs wrapped. Brace your trunk and draw your elbows down toward your sides. Lift your chin above the bar without reaching your neck forward. Lower slowly.',
+  ],
 } as const
 export type Move = keyof typeof moves
 

@@ -7,9 +7,12 @@ import { type Data, type PerformanceEntry } from './model'
 import { Heading, SheetFrame, useApp } from './ui'
 import { EarnedXP } from './Level'
 import { experience, rewards } from './experience'
+import { NewRecords } from './Records'
+import { feedback } from './sound'
 
 export function performanceText(set: PerformanceEntry) {
   return [
+    set.held && set.held + 's held',
     set.reps && set.reps + (set.reps === 1 ? ' rep' : ' reps'),
     set.load && set.load + ' ' + set.unit,
   ]
@@ -184,6 +187,7 @@ export function WalkEditor() {
           open(null)
           const before = experience(data, today)
           const after = experience({ history: data.history, walks }, today)
+          if (after.level > before.level) feedback('award')
           toast(
             after.xp > before.xp
               ? (after.level > before.level ? 'Level up · Level ' + after.level : 'Walk logged') +
@@ -293,6 +297,7 @@ export function Summary({ day }: { day?: string }) {
           </span>
         </div>
         {!data.hold && <EarnedXP log={log} />}
+        {!data.hold && log.complete && <NewRecords log={log} />}
         {award && (
           <div className="award">
             <Trophy size={20} />

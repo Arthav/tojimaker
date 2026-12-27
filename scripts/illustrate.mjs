@@ -276,7 +276,7 @@ function stage(ctx) {
       line('M-3 25L4 23', white, 1)
     })
     const deg =
-      hand === 'wall'
+      hand === 'wall' || hand === 'hook'
         ? 180
         : hand === 'palm' || hand === 'grip'
           ? -85
@@ -300,6 +300,45 @@ function stage(ctx) {
       })
   }
   function props(p) {
+    if (['hang', 'negative', 'pullup'].includes(p.prop)) {
+      const y = p.prop === 'hang' ? 11 : 3
+      for (const x of [-77, 77]) {
+        rect(x - 5, y - 5, 10, 202 - y, ink)
+        rect(x - 3, y - 4, 6, 200 - y, shade)
+        rect(x - 2, y - 4, 1.5, 200 - y, mist)
+        rect(x - 10, 195, 20, 5, ink)
+        rect(x - 6, y - 4, 12, 9, red)
+      }
+      rect(-82, y - 3, 164, 6, ink)
+      rect(-81, y - 2, 162, 3.5, mist)
+      rect(-81, y - 2, 162, 1.2, white)
+      for (const x of [-43, 25]) rect(x, y - 3, 18, 6, shade)
+      if (p.prop === 'negative') {
+        path('M26 141H57L61 200H23Z', shade, ink, 1.6)
+        rect(25, 139, 34, 6, red)
+        rect(25, 139, 34, 1.5, white)
+      }
+    }
+    if (p.prop === 'diamond') {
+      // Overhead inset makes the narrow grip legible in a side-on clip.
+      oval(-92, 112, 26, 26, dark, white, 1)
+      for (const s of [-1, 1])
+        group(
+          [-92, 112],
+          0,
+          () => {
+            path(
+              'M6 14L4 8L0 5Q-1 2 2 2L7 4L8 -2L0 -13Q0 -16 3 -15L11 -6L7 -15Q8 -18 10 -15L15 -6L13 -12Q14 -15 16 -12L19 -4L19 -9Q21 -11 22 -7L21 1L15 11L13 16Z',
+              skin,
+              ink,
+              0.8,
+            )
+            path('M4 12L14 15L12 21L2 18Z', red, ink, 0.8)
+          },
+          s,
+          1,
+        )
+    }
     if (p.prop === 'chair') {
       rect(-68, 81, 6, 115, dark)
       rect(-68, 81, 7, 57, '#8b8d9b')
@@ -331,8 +370,8 @@ function stage(ctx) {
   }
   return {
     background,
-    draw(p, t) {
-      oval(0, 201, p.floor ? 133 : 58, 5, '#070611aa')
+    draw(p, t, badge = false) {
+      if (!badge) oval(0, 201, p.floor ? 133 : 58, 5, '#070611aa')
       group(
         [p.offset * p.scale, 200 * (1 - p.scale)],
         0,
@@ -342,6 +381,11 @@ function stage(ctx) {
           leg(p.legs[0], !p.front, p.front)
           leg(p.legs[1], false, p.front)
           torso(p, t)
+          if (p.prop === 'negative' || p.prop === 'pullup') {
+            // The bar is in front of the chest but behind the chin at the top.
+            rect(-48, 0, 96, 6, ink)
+            rect(-48, 1, 96, 2, mist)
+          }
           if (p.prop === 'bar') props(p)
           if (p.front) arm(p.arms[0], false)
           arm(p.arms[1], false)
@@ -352,6 +396,21 @@ function stage(ctx) {
     },
   }
 }
+// Frame each native pose directly for small badges. The wide video poster would crop off limbs.
+export function badge(move, t) {
+  const p = pose(move, t)
+  const side = p.floor ? 300 : 224
+  const canvas = createCanvas(220, 220)
+  const c = canvas.getContext('2d')
+  c.lineJoin = c.lineCap = 'round'
+  c.translate(110, 110)
+  c.scale(220 / side, 220 / side)
+  c.translate(0, p.floor ? -151 : -109)
+  if (p.prop === 'diamond') p.prop = ''
+  stage(c).draw(p, t, true)
+  return canvas
+}
+
 export function renderer(width = 840) {
   const height = width * 0.6
   const backdrop = createCanvas(width, height)
@@ -370,6 +429,11 @@ export function renderer(width = 840) {
     c.scale(width / 360, width / 360)
     c.translate(180, 0)
     actor.draw(pose(move, t), t)
+    if (move === 'negative') {
+      // Reset the demonstration without showing an unassisted ascent.
+      c.fillStyle = 'rgba(15,15,25,' + Math.max(0, 1 - Math.min(t, 1 - t) * 14) + ')'
+      c.fillRect(-180, 0, 360, 216)
+    }
     c.restore()
     return canvas
   }

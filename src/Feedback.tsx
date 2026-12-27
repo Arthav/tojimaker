@@ -3,7 +3,8 @@ import { Check, Frown, HeartPulse, Meh, Smile, Timer } from 'lucide-react'
 import { moves, workoutName, type Move } from './catalog'
 import { clock } from './dates'
 import { adaptation, completedWork, finish, prescription } from './engine'
-import { ratings, type Active, type Rating, type PerformanceEntry } from './model'
+import { ratings, isHold, type Active, type Rating, type PerformanceEntry } from './model'
+import { feedback } from './sound'
 import { performanceText } from './Program'
 import { SheetFrame, useApp } from './ui'
 
@@ -26,11 +27,14 @@ export function Feedback({ state }: { state: Active }) {
         numbers.push({
           move,
           unit,
-          reps: entry.reps ? +entry.reps : undefined,
+          reps: entry.reps && !isHold(move) ? +entry.reps : undefined,
+          held: entry.reps && isHold(move) ? +entry.reps : undefined,
           load: entry.load ? +entry.load : undefined,
         })
     }
-    update(finish(data, state, today, rating, note, chosen, numbers))
+    const patch = finish(data, state, today, rating, note, chosen, numbers)
+    if (patch.history?.[0].complete) feedback('award')
+    update(patch)
     open({ kind: 'summary' })
   }
   return (
@@ -91,7 +95,10 @@ export function Feedback({ state }: { state: Active }) {
               Record reps and weight <small>Optional</small>
             </summary>
             <div className="stack">
-              <p>Log one representative set per move. For two dumbbells, enter the weight of one.</p>
+              <p>
+                Log one representative set per move. For two dumbbells, enter the weight of one. Include
+                reps and weight for dumbbell records.
+              </p>
               {state.plan.exercises.map((move) => {
                 const prev = data.history
                   .find((l) => l.sets?.some((s) => s.move === move))
@@ -102,23 +109,29 @@ export function Feedback({ state }: { state: Active }) {
                     <b>{name}</b>
                     {prev && <small>Last time · {performanceText(prev)}</small>}
                     <div className="pair">
-                      {(['reps', 'load'] as const).map((key) => (
-                        <label className="field" key={key}>
-                          {key === 'reps' ? 'Reps' : 'Weight (' + unit + ')'}
-                          <input
-                            aria-label={name + ' ' + key}
-                            value={sets[move]?.[key] ?? ''}
-                            type="number"
-                            inputMode={key === 'reps' ? 'numeric' : 'decimal'}
-                            min={key === 'reps' ? 1 : 0.1}
-                            max="999"
-                            step={key === 'reps' ? 1 : 0.1}
-                            onChange={(e) =>
-                              record({ ...sets, [move]: { ...sets[move], [key]: e.target.value } })
-                            }
-                          />
-                        </label>
-                      ))}
+                      {(['reps', 'load'] as const)
+                        .filter((key) => key !== 'load' || !isHold(move))
+                        .map((key) => (
+                          <label className="field" key={key}>
+                            {isHold(move)
+                              ? 'Seconds held'
+                              : key === 'reps'
+                                ? 'Reps'
+                                : 'Weight (' + unit + ')'}
+                            <input
+                              aria-label={name + ' ' + (isHold(move) ? 'seconds held' : key)}
+                              value={sets[move]?.[key] ?? ''}
+                              type="number"
+                              inputMode={key === 'reps' ? 'numeric' : 'decimal'}
+                              min={key === 'reps' ? 1 : 0.1}
+                              max={isHold(move) ? state.plan.work : 999}
+                              step={key === 'reps' ? 1 : 0.1}
+                              onChange={(e) =>
+                                record({ ...sets, [move]: { ...sets[move], [key]: e.target.value } })
+                              }
+                            />
+                          </label>
+                        ))}
                     </div>
                   </div>
                 )

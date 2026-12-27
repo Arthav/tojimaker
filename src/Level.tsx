@@ -1,18 +1,10 @@
-import { useMemo, type CSSProperties } from 'react'
+import { type CSSProperties } from 'react'
 import { Check, ChevronRight, Dumbbell, Footprints, LockKeyhole, Sparkles, Trophy } from 'lucide-react'
 import { workoutName } from './catalog'
 import { scheduledFor } from './engine'
-import { experience, levelAt, ranks, rewards, type Rank } from './experience'
+import { character, experience, levelAt, ranks, rewards, outfits, type Rank } from './experience'
 import type { Log } from './model'
 import { SheetFrame, useApp } from './ui'
-
-function useExperience() {
-  const {
-    data: { history, walks },
-    today,
-  } = useApp()
-  return useMemo(() => experience({ history, walks }, today), [history, walks, today])
-}
 
 function tint(rank: Rank) {
   return { '--rank-color': rank.tint } as CSSProperties
@@ -51,8 +43,7 @@ function Meter({ status }: { status: Status }) {
 }
 
 export function LevelStrip() {
-  const { open } = useApp()
-  const s = useExperience()
+  const { open, xp: s } = useApp()
   return (
     <button className="level-strip" style={tint(s.rank)} onClick={() => open({ kind: 'level' })}>
       <Crest rank={s.rank} />
@@ -75,8 +66,7 @@ export function LevelStrip() {
 }
 
 export function LevelSheet() {
-  const { data, today, start, open } = useApp()
-  const s = useExperience()
+  const { data, today, start, open, xp: s, look } = useApp()
   const id = data.active?.plan.id ?? scheduledFor(data, today)
   const rest = id === 'flow'
   const cycle = s.days % rewards.cycle
@@ -154,6 +144,16 @@ export function LevelSheet() {
           <p>Earn a bonus every three workout days. Recovery sessions count. There’s no deadline.</p>
         </div>
         <div className="stack">
+          <button
+            className="evolution-link"
+            onClick={() => open({ kind: 'evolution', fromLevel: true })}
+          >
+            <img src={character(data.profile.build, data.profile.style, look.letter, true)} alt="" />
+            <span className="grow">
+              Character evolution<small>{outfits[look.letter]} · Equipped</small>
+            </span>
+            <ChevronRight size={18} />
+          </button>
           <h3>Rank progression</h3>
           <div className="rank-ladder">
             {ranks.map((r) => (
@@ -181,8 +181,7 @@ export function LevelSheet() {
 }
 
 export function EarnedXP({ log }: { log: Log }) {
-  const s = useExperience()
-  const { open } = useApp()
+  const { open, xp: s } = useApp()
   const earned = s.earned.get(log) ?? 0
   if (!earned) return log.complete ? <p className="notice">Workout XP is awarded once per day.</p> : null
   const before = levelAt(s.xp - earned)
@@ -201,6 +200,7 @@ export function EarnedXP({ log }: { log: Log }) {
           {promotion ? 'Rank up · Rank ' + s.rank.letter : up ? 'Level up' : 'Workout complete'}
         </span>
         <span className="display">Level {s.level}</span>
+        {promotion && <small>{outfits[s.rank.letter]} unlocked</small>}
         {earned > rewards.session && <small>Includes {rewards.bonus} XP consistency bonus</small>}
       </span>
       <strong>+{earned} XP</strong>

@@ -52,6 +52,11 @@ export const durations = {
   roll: 5.6,
   slide: 4,
   kick: 5.4,
+  kneel: 4,
+  diamond: 4,
+  hang: 4.4,
+  negative: 5.6,
+  pullup: 4.8,
 }
 export function pose(m, t) {
   const angle = t * Math.PI * 2,
@@ -176,13 +181,39 @@ export function pose(m, t) {
       else if (plank) arm(a, [42, 50], [42, 77], 'wall')
       else arm(a, [42, 71 + s * 3], null, 'wall', -1)
     })
-  } else if (['push', 'knee', 'plank', 'dog', 'bug', 'bridge', 'press'].includes(m)) {
+  } else if (['hang', 'negative', 'pullup'].includes(m)) {
+    // Fixed hands and a two-link elbow keep contact through the whole pull.
+    const supported = m === 'hang'
+    const lower = m === 'negative' ? wave(Math.min(1, Math.max(0, (t - 0.12) / 0.75)) * 0.5) : 1 - w
+    p.front = true
+    p.prop = m
+    p.scale = supported ? 0.95 : 0.77
+    const bar = supported ? 8 : 3
+    const drop = supported ? 52.5 + 3.5 * w : 55 * lower
+    body([0, bar + drop + 49])
+    both((s) => {
+      const a = add(p.shoulder, s * 19, 0)
+      arm(a, [s * 34, bar + 3], joint(a, [s * 34, bar + 3], 27.5, -s), 'hook')
+      const h = add(p.hip, s * 9, 0)
+      // Move the supported foot off the step before starting the negative.
+      const off = wave(Math.min(1, t / 0.16) * 0.5)
+      const f = supported
+        ? [s * 14, 192]
+        : m === 'negative' && s === 1
+          ? add(h, 26 - 23 * off, 79 + 2 * off - 5 * Math.sin(off * Math.PI))
+          : add(h, s * 3, 81)
+      leg(h, f, supported ? joint(h, f, 41.6, s) : mix(h, f, 0.5), 0, s)
+    })
+  } else if (
+    ['push', 'knee', 'diamond', 'kneel', 'plank', 'dog', 'bug', 'bridge', 'press'].includes(m)
+  ) {
     p.floor = true
     p.scale = m === 'bug' || m === 'dog' ? 1.34 : 1.47
-    if (['push', 'knee', 'plank'].includes(m)) {
-      const knee = m === 'knee',
-        hold = m === 'plank'
-      const tilt = hold ? 83 + 0.5 * b : (knee ? 58 : 70) + (knee ? 22 : 14) * w
+    if (['push', 'knee', 'plank', 'diamond', 'kneel'].includes(m)) {
+      const knee = m === 'knee' || m === 'kneel',
+        hold = m === 'plank' || m === 'kneel'
+      const tilt = hold ? (knee ? 74 : 83) + 0.5 * b : (knee ? 58 : 70) + (knee ? 22 : 14) * w
+      if (m === 'diamond') p.prop = 'diamond'
       const anchor = knee ? [-33, 192] : [-75, 185]
       body(polar(anchor, tilt, knee ? 42 : 82), tilt, tilt)
       both((s) => {
@@ -191,6 +222,7 @@ export function pose(m, t) {
         if (knee) leg(h, [-71 + s * 3, 182 + s * 2], add(anchor, 0, s * 2), 48)
         else leg(h, add(anchor, 0, s * 2), mix(h, add(anchor, 0, s * 2), 0.5), 60)
         if (hold) arm(a, [79 + s * 3, 195], [53 + s * 3, 194], 'grip')
+        else if (m === 'diamond') arm(a, [37 + s, 195], null, 'palm', -1)
         else arm(a, [knee ? 47 + s * 3 : 50 + s * 3, 195], null, 'palm', -1)
       })
     } else if (m === 'dog') {

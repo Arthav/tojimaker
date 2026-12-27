@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -12,11 +12,17 @@ import {
 import { shift, pretty } from './dates'
 import { minutes } from './engine'
 import type { Workout } from './catalog'
+import type { Skill } from './progression'
+import type { experience, Rank } from './experience'
+import { feedback, pendingFeedback } from './sound'
 import type { Data, Meal, Plan, Update } from './model'
 
-export const pages = ['Home', 'Workouts', 'Nutrition', 'Progress'] as const
+export const pages = ['Home', 'Workouts', 'Skills', 'Nutrition', 'Progress'] as const
 export type Page = (typeof pages)[number]
 export type Sheet =
+  | { kind: 'skill'; move: Skill }
+  | { kind: 'evolution'; fromLevel?: boolean }
+  | { kind: 'records'; series?: string }
   | { kind: 'profile'; start?: Workout; reviewing?: boolean }
   | { kind: 'workout'; id: Workout }
   | { kind: 'ready'; id: Workout; restDay?: boolean }
@@ -28,6 +34,8 @@ export type Sheet =
   | { kind: 'alerts' | 'settings' | 'hold' | 'streak' | 'safety' }
   | null
 export type AppState = {
+  xp: ReturnType<typeof experience>
+  look: Rank
   data: Data
   update: Update
   today: string
@@ -92,9 +100,13 @@ export function SheetFrame({
   const { open } = useApp()
   const dialog = useRef<HTMLDialogElement>(null)
   function close() {
+    feedback('close')
     if (onClose) onClose()
     else open(null)
   }
+  useLayoutEffect(() => {
+    pendingFeedback('open')
+  }, [title])
   useEffect(() => {
     const el = dialog.current!
     el.showModal()
@@ -116,7 +128,7 @@ export function SheetFrame({
       <div className="sheet-inner">
         <header className="sheet-title">
           {onBack && (
-            <button className="icon" onClick={onBack} aria-label="Back">
+            <button className="icon" data-cue="close" onClick={onBack} aria-label="Back">
               <ArrowLeft />
             </button>
           )}

@@ -58,9 +58,17 @@ test('navigation, planner and diary meet automated accessibility checks', async 
   await click('Save feedback')
   await check('Workout summary')
   await click('Done')
-  for (const name of ['Workouts', 'Nutrition', 'Progress']) {
+  for (const name of ['Workouts', 'Nutrition', 'Progress', 'Skills']) {
     await page.getByRole('link', { name, exact: true }).click()
     await expect(page.locator('nav a[aria-current]')).toHaveText(name)
     await check(name)
   }
+  await page.locator('.evolution-hero').click()
+  await check('Character evolution')
+  await click('Close')
+  await click('Wall push-up, available')
+  await check('Skill practice')
+  await click('Close')
+  await click('Personal records')
+  await check('Personal records')
 })

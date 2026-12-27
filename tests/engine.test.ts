@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { buildKeys, moves, rotations, standing, workoutKeys } from '../src/catalog'
 import { daysBetween, shift, weekday } from '../src/dates'
 import { coaching, movementGroups, substitutions } from '../src/coaching'
-import { experience, levelAt, ranks } from '../src/experience'
+import { experience, levelAt, ranks, equipped, character } from '../src/experience'
+import { skillTree, skillList, records, improvements, type Skill } from '../src/progression'
 import {
   adaptation,
   advance,
@@ -36,6 +37,114 @@ const seed = fresh(day)
 const profile = seed.profile
 const plan = makePlan('ignition', profile, 0)
 const state = begin(plan)
+
+test('all four skill paths need confirmed practice and honor plan restrictions without changing XP', () => {
+  const data = fresh(day)
+  const node = (move: Skill) =>
+    skillTree(data, day)
+      .flatMap((b) => b.nodes)
+      .find((n) => n.move === move)!
+  assert.equal(skillList.length, 14)
+  assert.equal(new Set(skillList).size, 14)
+  assert.match(node('knee').reason!, /Wall push-up/)
+  assert.match(node('hang').reason!, /fixed pull-up bar/)
+  data.bar = true
+  data.profile.dumbbells = true
+  data.practice = []
+  for (const move of skillList) {
+    assert.equal(node(move).reason, undefined)
+    assert.equal(node(move).done, false)
+    data.practice.unshift({ move, day, unit: 'kg' })
+    assert.equal(node(move).done, true)
+  }
+  assert.equal(node('wall').canUndo, false)
+  assert.equal(node('diamond').canUndo, true)
+  assert.equal(experience(data, day).xp, 0)
+  assert.equal(program(data, day).done, 0)
+  assert.deepEqual(schema.parse({ ...data, outfit: 'C' }), { ...data, outfit: 'C' })
+  assert.equal(
+    schema.safeParse({ ...data, practice: [{ move: 'wall', day, unit: 'kg', held: -2 }] }).success,
+    false,
+  )
+  data.profile.upper = 0
+  data.profile.lower = 1
+  data.profile.easier = ['wall']
+  assert.match(node('wall').reason!, /replaced/)
+  assert.match(node('push').reason!, /push-up limit/)
+  assert.match(node('pulse').reason!, /leg exercise limit/)
+  data.profile.gentle = true
+  data.profile.standing = true
+  assert.match(node('sit').reason!, /avoids squats/)
+  assert.match(node('plank').reason!, /Standing/)
+  data.hold = true
+  assert.ok(skillList.every((m) => node(m).reason?.includes('on hold')))
+})
+
+test('records compare measured matching sets, preserve same-day order and ignore false completions', () => {
+  const history = [8, 9, 9, 11].map(
+    (reps) =>
+      finish(seed, advance(state, sequence(plan), 1500), day, 'right', '', undefined, [
+        { move: 'wall', unit: 'kg', reps },
+        { move: 'curl', unit: 'lb', reps: 20, load: 5 },
+      ]).history![0],
+  )
+  const [log] = history
+  const fake = { ...log, sets: [{ move: 'wall' as const, unit: 'kg' as const, reps: 99 }] }
+  const invalid = [
+    { ...fake, complete: false },
+    { ...fake, workSeconds: 0 },
+    { ...fake, rating: 'pain' as const },
+    { ...fake, day: shift(day, 1) },
+  ]
+  const longer = { ...fake, plan: { ...plan, work: 30 }, workSeconds: 450 }
+  const list = records({ history: [...invalid, longer, ...history.slice().reverse()] }, day)
+  assert.equal(list.length, 2)
+  const same = list.find((s) => s.context === '25s interval')!
+  assert.equal(same.best.value, 11)
+  assert.equal(same.points.length, 4)
+  assert.deepEqual(
+    same.points.map((p) => p.previous),
+    [undefined, 8, undefined, 9],
+  )
+  assert.equal(improvements(list, history[3])[0].point.previous, 9)
+  assert.equal(improvements(list, longer).length, 0)
+  assert.equal(improvements(list, history[2]).length, 0)
+})
+
+test('bodyweight, measured holds, dumbbell units, weight records and practice remain comparable', () => {
+  const practice: NonNullable<Data['practice']> = [
+    { day, move: 'brace', unit: 'kg', held: 30 },
+    { day, move: 'brace', unit: 'kg', held: 16 },
+    { day, move: 'brace', unit: 'kg', reps: 100 },
+    { day, move: 'goblet', unit: 'kg', reps: 90 },
+    { day, move: 'goblet', unit: 'kg', load: 9, reps: 12 },
+    { day, move: 'goblet', unit: 'lb', load: 11, reps: 12 },
+    { day, move: 'goblet', unit: 'kg', load: 5, reps: 8 },
+    { day, move: 'goblet', unit: 'lb', load: 5, reps: 13 },
+    { day, move: 'wall', unit: 'lb', reps: 8 },
+  ]
+  const log = finish(seed, advance(state, sequence(plan), 1500), day, 'right', '', undefined, [
+    { move: 'wall', unit: 'kg', reps: 4 },
+  ]).history![0]
+  const list = records({ history: [log], practice }, day)
+  assert.equal(list.filter((s) => s.move === 'wall').length, 2)
+  assert.equal(improvements(list, log).length, 0)
+  assert.equal(improvements(list, practice[0])[0].point.previous, 16)
+  assert.equal(improvements(list, practice[4])[0].series.metric, 'load')
+  assert.equal(improvements(list, practice[5])[0].point.previous, 8)
+  assert.equal(improvements(list, practice[7]).length, 0)
+  assert.ok(list.every((s) => s.best.value <= 30))
+})
+
+test('a rank fallback never equips locked portraits even with a pinned outfit in an older backup', () => {
+  assert.equal(equipped(ranks[3], 'D'), ranks[1])
+  assert.equal(equipped(ranks[1], 'S'), ranks[1])
+  assert.equal(equipped(ranks[5], undefined), ranks[5])
+  for (const build of buildKeys)
+    for (const style of [0, 1]) {
+      assert.equal(new Set(ranks.map((r) => character(build, style, r.letter))).size, 6)
+    }
+})
 
 test('level thresholds carry excess XP forward and rank S continues leveling', () => {
   assert.deepEqual(
@@ -93,9 +202,9 @@ test('walking earns a capped reward and editing a date cannot farm XP', () => {
   assert.equal(experience(diary, day).xp, 0)
 })
 
-test('all 35 demos have cues, unique library entries and alternatives respecting limits', () => {
+test('all 40 demos have cues, unique library entries and alternatives respecting limits', () => {
   const listed = Object.values(movementGroups).flat()
-  assert.equal(listed.length, 35)
+  assert.equal(listed.length, 40)
   assert.deepEqual(listed.slice().sort(), Object.keys(moves).sort())
   const restricted = { ...profile, standing: true, gentle: true, upper: 0 as const, lower: 0 as const }
   for (const m of listed) {

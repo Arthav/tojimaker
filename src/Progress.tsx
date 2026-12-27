@@ -3,6 +3,7 @@ import { ChevronDown, Clock3, Dumbbell, Flame, Pencil, Plus, Scale } from 'lucid
 import { moves, workoutName } from './catalog'
 import { ProgramCard, performanceText } from './Program'
 import { LevelStrip } from './Level'
+import { RecordPreview } from './Records'
 import { clock, daysBetween, pretty, shift } from './dates'
 import { adaptation, weeklyStreak, weightWindows } from './engine'
 import { formatWeight, ratings } from './model'
@@ -216,6 +217,7 @@ export default function Progress() {
         </div>
       </section>
       <ProgramCard report />
+      <RecordPreview />
       <WeightTrend />
       <section>
         <Heading>Session history</Heading>

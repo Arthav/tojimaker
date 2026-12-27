@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { ArrowRight, Check, Dumbbell, Play, SlidersHorizontal } from 'lucide-react'
-import { buildKeys, builds, portrait, moves, type Workout } from './catalog'
+import { buildKeys, builds, moves, type Workout } from './catalog'
 import { weekNames } from './dates'
 import { scheduled } from './engine'
 import {
@@ -14,6 +14,7 @@ import {
   type Profile,
 } from './model'
 import { Choices, SheetFrame, useApp } from './ui'
+import { character } from './experience'
 
 export function WeightField({
   value,
@@ -95,7 +96,7 @@ export function usePlanDraft(suggestedMinutes?: Profile['minutes']) {
 }
 
 export function ProfileEditor({ start, reviewing = false }: { start?: Workout; reviewing?: boolean }) {
-  const { data, today, update, open, toast } = useApp()
+  const { data, today, update, open, toast, look } = useApp()
   const [second, setSecond] = useState(false)
   const {
     p,
@@ -152,7 +153,7 @@ export function ProfileEditor({ start, reviewing = false }: { start?: Workout; r
                     aria-pressed={p.build === b}
                     onClick={() => edit({ build: b })}
                   >
-                    <img alt="" src={portrait(b, p.style)} />
+                    <img alt="" src={character(b, p.style, look.letter)} />
                     {p.build === b && (
                       <span className="tick">
                         <Check size={15} strokeWidth={3} />
@@ -326,6 +327,7 @@ export function ProfileEditor({ start, reviewing = false }: { start?: Workout; r
           <button
             className="primary"
             type="submit"
+            data-cue={!second ? 'page' : 'save'}
             disabled={second && (!p.days.length || p.days.length > 6)}
           >
             {!second ? (
@@ -353,11 +355,12 @@ export function ProfileEditor({ start, reviewing = false }: { start?: Workout; r
 export function ProfileSummary() {
   const {
     data: { profile: p },
+    look,
     open,
   } = useApp()
   return (
     <div className="profile-summary">
-      <img src={portrait(p.build, p.style, true)} alt="" />
+      <img src={character(p.build, p.style, look.letter, true)} alt="" />
       <div>
         <h3>{builds[p.build].name} build</h3>
         <p>

@@ -3,6 +3,36 @@ import type { Profile } from './model'
 
 // A short cue for the player, a common mistake, and simpler alternatives.
 export const coaching: Record<Move, [string, string, ...Move[]]> = {
+  diamond: [
+    'Keep elbows close and press evenly.',
+    'Use a wider grip if the close position feels uncomfortable.',
+    'wall',
+    'slide',
+  ],
+  kneel: [
+    'Keep a straight line to your knees.',
+    'Avoid lifting your hips or holding your breath.',
+    'brace',
+    'reach',
+  ],
+  hang: [
+    'Keep your feet supported.',
+    'Avoid suddenly loading your shoulders or losing your grip.',
+    'squeeze',
+    'slide',
+  ],
+  negative: [
+    'Step up, then lower slowly.',
+    'Do not jump to the bar. Keep your feet supported if you cannot control the descent.',
+    'squeeze',
+    'slide',
+  ],
+  pullup: [
+    'Pull down with your elbows.',
+    'Avoid swinging or dropping from the bar.',
+    'squeeze',
+    'slide',
+  ],
   march: [
     'Step softly and let your arms swing.',
     'Avoid stamping or forcing high knees.',
@@ -232,7 +262,8 @@ export function substitutions(move: Move, p: Profile, used: Move[] = []): Move[]
 }
 export const movementGroups: Record<string, Move[]> = {
   'Warm-up & mobility': ['march', 'prep', 'warm', 'roll', 'slide', 'cool'],
-  'Upper body': ['wall', 'knee', 'push', 'press', 'squeeze', 'row', 'curl'],
+  'Upper body': ['wall', 'knee', 'push', 'diamond', 'press', 'squeeze', 'row', 'curl'],
+  'Pull-up bar': ['hang', 'negative', 'pullup'],
   'Lower body': [
     'sit',
     'squat',
@@ -246,6 +277,6 @@ export const movementGroups: Record<string, Move[]> = {
     'lift',
     'bridge',
   ],
-  'Core & balance': ['brace', 'plank', 'dog', 'bug', 'reach', 'crunch', 'balance'],
+  'Core & balance': ['brace', 'kneel', 'plank', 'dog', 'bug', 'reach', 'crunch', 'balance'],
   Cardio: ['taps', 'stride', 'skate', 'box'],
 }

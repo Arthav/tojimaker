@@ -1,0 +1,310 @@
+import { test, expect, type Page } from '@playwright/test'
+import { fresh, storageKey, type Data } from '../src/model'
+import { localDay, shift } from '../src/dates'
+import { advance, begin, finish, makePlan, sequence } from '../src/engine'
+import { readFileSync } from 'node:fs'
+const cues: typeof import('../src/cues.json') = JSON.parse(
+  readFileSync(new URL('../src/cues.json', import.meta.url), 'utf8'),
+)
+
+const click = (p: Page, name: string) => p.getByRole('button', { name, exact: true }).click()
+const nav = (p: Page, name: string) => p.getByRole('link', { name, exact: true }).click()
+const read = (p: Page): Promise<Data> =>
+  p.evaluate((k) => JSON.parse(localStorage.getItem(k)!), storageKey)
+
+async function setup(p: Page, data = fresh()) {
+  data.profile.configured = true
+  await p.goto('/')
+  await p.evaluate(([k, d]) => localStorage.setItem(k, d), [storageKey, JSON.stringify(data)])
+  await p.reload()
+}
+
+test('unlock a skill only after confirmation, log practice, follow its trend and undo without changing XP', async ({
+  page: p,
+}) => {
+  await setup(p)
+  await nav(p, 'Skills')
+  await expect(p.locator('.node')).toHaveCount(14)
+  await click(p, 'Knee push-up, locked')
+  await expect(p.getByRole('dialog')).toContainText('Mark Wall push-up comfortable first')
+  await expect(p.getByText('Mark comfortable', { exact: true })).toHaveCount(0)
+  await click(p, 'Back to skill tree')
+  await click(p, 'Wall push-up, available')
+  await p.getByLabel('Reps', { exact: true }).fill('8')
+  await click(p, 'Mark comfortable')
+  await expect(p.locator('.skill-count')).toContainText('1 / 14')
+  await p.reload()
+  await expect(p.getByRole('button', { name: 'Knee push-up, available' })).toBeVisible()
+  await click(p, 'Wall push-up, comfortable')
+  await p.getByLabel('Reps', { exact: true }).fill('11')
+  await click(p, 'Save practice')
+  await expect(p.getByRole('status')).toContainText('New personal record')
+  await click(p, 'Personal records')
+  await expect(p.locator('.record-row')).toContainText('11 reps')
+  await p.locator('.record-row').first().click()
+  await expect(p.locator('.record-chart svg[role=img]')).toHaveAccessibleName(
+    /2 sets from 8 reps to 11 reps/,
+  )
+  await click(p, 'Close')
+  await click(p, 'Wall push-up, comfortable')
+  await click(p, 'Undo last practice')
+  await click(p, 'Remove last practice')
+  await click(p, 'Wall push-up, comfortable')
+  await click(p, 'Undo milestone')
+  await click(p, 'Remove milestone')
+  await expect(p.locator('.skill-count')).toContainText('0 / 14')
+  expect((await read(p)).history).toEqual([])
+  await nav(p, 'Home')
+  await expect(p.locator('.level-strip')).toContainText('0 / 100 XP')
+})
+
+test('bar, holds, movement restrictions, skill artwork and new demos are usable offline on short phones', async ({
+  page: p,
+  context,
+}) => {
+  const data = fresh()
+  data.profile.gentle = true
+  data.profile.upper = 0
+  await setup(p, data)
+  await p.evaluate(() => navigator.serviceWorker.ready.then(() => true))
+  await context.setOffline(true)
+  await p.reload()
+  await nav(p, 'Skills')
+  await click(p, 'Chair stand, locked')
+  await expect(p.locator('.skill-status')).toContainText('avoids squats')
+  await click(p, 'Close')
+  await click(p, 'Assisted hang, locked')
+  await expect(p.locator('.skill-status')).toContainText('fixed pull-up bar')
+  await click(p, 'Close')
+  await p.getByLabel('I have a fixed pull-up bar').check()
+  await p.reload()
+  for (const [width, height, inset] of [
+    [320, 568, 34],
+    [360, 600, 48],
+  ]) {
+    await p.setViewportSize({ width, height })
+    await p.evaluate((n) => document.documentElement.style.setProperty('--bottom', n + 'px'), inset)
+    await p.locator('.evolution-hero').click()
+    await p.locator('.wardrobe-list button').last().click()
+    await expect(p.locator('.reveal img')).toHaveJSProperty('complete', true)
+    expect(
+      await p.locator('.reveal img').evaluate((img) => (img as HTMLImageElement).naturalWidth),
+    ).toBeGreaterThan(400)
+    await expect(p.locator('.reveal')).toContainText('Unlocks at level 25')
+    await click(p, 'Close')
+    await click(p, 'Assisted hang, available')
+    await expect(p.locator('video')).toHaveAttribute('src', '/demos/hang.mp4')
+    await p.getByLabel('Seconds held').fill('10')
+    const foot = await p.locator('.sheet-foot button').boundingBox()
+    expect(foot!.y + foot!.height).toBeLessThanOrEqual(height - inset + 1)
+    expect(await p.locator('dialog').evaluate((d) => d.scrollWidth <= d.clientWidth)).toBe(true)
+    if (width === 320) await click(p, 'Close')
+    else await click(p, 'Mark comfortable')
+  }
+  await expect(p.getByRole('button', { name: 'Negative pull-up, available' })).toBeVisible()
+  await nav(p, 'Progress')
+  await expect(p.locator('.record-row')).toContainText('10s')
+})
+
+test('new rank equips the correct portrait, older looks pin, locked looks preview and the profile survives backup', async ({
+  page: p,
+}) => {
+  const day = localDay()
+  const data = fresh(day)
+  data.profile.build = 'lean'
+  data.profile.style = 1
+  data.practice = [{ move: 'wall', day, unit: 'kg', reps: 8 }]
+  data.bar = true
+  const plan = makePlan('ignition', data.profile, 0)
+  const full = advance(begin(plan), sequence(plan), 1500)
+  for (const offset of [-4, -3, -2])
+    Object.assign(data, finish(data, full, shift(day, offset), 'right', ''))
+  data.active = full
+  await setup(p, data)
+  await click(p, 'Give feedback')
+  await click(p, 'Just right')
+  await click(p, 'Save feedback')
+  await expect(p.locator('.xp-reward')).toContainText('Training kit unlocked')
+  await click(p, 'Done')
+  await expect(p.locator('.avatar img')).toHaveAttribute('src', '/evolution/lean1-D.webp')
+  await nav(p, 'Skills')
+  await p.locator('.evolution-hero').click()
+  await click(p, 'Preview rank S · Eclipse')
+  await expect(p.getByText('Equip Eclipse')).toHaveCount(0)
+  await click(p, 'Preview rank E · Starter')
+  await click(p, 'Equip Starter')
+  await p.reload()
+  await expect(p.locator('.avatar img')).toHaveAttribute('src', '/art/lean1-avatar.webp')
+  const snapshot = await read(p)
+  expect(snapshot.outfit).toBe('E')
+  await click(p, 'Profile and settings')
+  const download = p.waitForEvent('download')
+  await click(p, 'Export backup')
+  const path = await (await download).path()
+  await click(p, 'Delete data')
+  await click(p, 'Delete all data')
+  await click(p, 'Import backup')
+  await p.locator('input[type=file]').setInputFiles(path)
+  await click(p, 'Restore backup')
+  await expect.poll(() => read(p)).toEqual(snapshot)
+  await nav(p, 'Skills')
+  await p.locator('.evolution-hero').click()
+  await p.getByLabel('Auto-equip new ranks').check()
+  await click(p, 'Done')
+  await expect(p.locator('.avatar img')).toHaveAttribute('src', '/evolution/lean1-D.webp')
+})
+
+test('matching timed sets celebrate only a real record and the chart reopens after reload', async ({
+  page: p,
+}) => {
+  const data = fresh()
+  data.profile.dumbbells = true
+  const plan = makePlan('forge', data.profile, 0)
+  const full = advance(begin(plan), sequence(plan), 1500)
+  Object.assign(
+    data,
+    finish(data, full, shift(localDay(), -1), 'right', '', undefined, [
+      { move: 'row', reps: 8, load: 5, unit: 'kg' },
+    ]),
+  )
+  data.active = full
+  await setup(p, data)
+  await click(p, 'Give feedback')
+  await click(p, 'Just right')
+  await p.getByText('Record reps and weight').click()
+  await p.getByLabel('Dumbbell row reps').fill('11')
+  await p.getByLabel('Dumbbell row load').fill('5')
+  await click(p, 'Save feedback')
+  await expect(p.locator('.new-best')).toContainText('8 reps → 11 reps · 5 kg · 25s interval')
+  await p.locator('.new-best').click()
+  await expect(p.locator('.record-chart')).toHaveCount(1)
+  await click(p, 'Close')
+  await p.reload()
+  await nav(p, 'Progress')
+  await p.locator('.record-row').first().click()
+  await expect(p.locator('.record-chart')).toContainText('11 reps')
+  await click(p, 'Back')
+  await expect(p.locator('.record-stats div').last()).toContainText('1New bests')
+})
+
+test('one real Web Audio cue per action, no autoplay and persistent mute even without a network', async ({
+  page: p,
+  context,
+}) => {
+  await p.addInitScript(() => {
+    const events: number[][] = []
+    Object.assign(window, { soundEvents: events })
+    const start = AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start = function (when, offset, duration) {
+      events.push([offset!, duration!])
+      return start.call(this, when, offset, duration)
+    }
+  })
+  const played = () => p.evaluate(() => (window as Window & { soundEvents?: number[][] }).soundEvents)
+  const expected: number[][] = []
+  const heard = async (name: keyof typeof cues) => {
+    expected.push(cues[name])
+    await expect.poll(played).toEqual(expected)
+  }
+  await p.goto('/')
+  await p.evaluate(() => navigator.serviceWorker.ready.then(() => true))
+  await context.setOffline(true)
+  await p.reload()
+  expect(await played()).toEqual([])
+  await click(p, 'Athletic Strength & agility')
+  await heard('select')
+  await click(p, 'Switch artwork')
+  await heard('tap')
+  await click(p, 'Explore first')
+  await heard('page')
+  await nav(p, 'Skills')
+  await heard('page')
+  await click(p, 'Wall push-up, available')
+  await heard('open')
+  await p.keyboard.press('Escape')
+  await heard('close')
+  await click(p, 'Wall push-up, available')
+  await heard('open')
+  await p.getByLabel('Reps', { exact: true }).fill('0')
+  await click(p, 'Mark comfortable')
+  await heard('error')
+  await p.getByLabel('Reps', { exact: true }).fill('5')
+  await click(p, 'Mark comfortable')
+  await heard('award')
+  await click(p, 'Wall push-up, comfortable')
+  await heard('open')
+  await p.getByLabel('Reps', { exact: true }).fill('4')
+  await click(p, 'Save practice')
+  await heard('save')
+  await click(p, 'Profile and settings')
+  await heard('open')
+  await p.getByLabel('Sound effects', { exact: true }).fill('25')
+  await heard('select')
+  await click(p, 'Close')
+  await heard('close')
+  await click(p, 'Mute sound effects')
+  await nav(p, 'Progress')
+  await p.locator('.level-strip').click()
+  await click(p, 'Close')
+  expect(await played()).toEqual(expected)
+  await p.reload()
+  await click(p, 'Profile and settings')
+  await expect(p.getByText('Muted', { exact: true })).toBeVisible()
+  expect(await played()).toEqual([])
+  await p.getByRole('dialog').getByRole('button', { name: 'Enable sound effects' }).click()
+  await expect(p.getByLabel('Sound effects', { exact: true })).toHaveValue('25')
+  await expect.poll(played).toEqual([cues.select])
+})
+
+test('selecting a different resistance opens that exact chart and keeps weight units distinct', async ({
+  page,
+}) => {
+  const data = fresh()
+  data.profile.dumbbells = true
+  const plan = makePlan('forge', data.profile, 0)
+  const full = advance(begin(plan), sequence(plan), 1500)
+  for (const [load, unit] of [
+    [5, 'kg'],
+    [11, 'lb'],
+    [11.1, 'lb'],
+  ] as const) {
+    Object.assign(
+      data,
+      finish(data, full, localDay(), 'right', '', undefined, [{ move: 'row', unit, load, reps: 8 }]),
+    )
+  }
+  await setup(page, data)
+  await nav(page, 'Skills')
+  await click(page, 'Personal records')
+  await expect(page.locator('.record-row')).toHaveCount(3)
+  await page.locator('.record-row').filter({ hasText: '11.1 lb' }).click()
+  await expect(page.locator('.record-chart').first()).toContainText('11.1 lb')
+  await click(page, 'Back')
+  await page.locator('.record-row').filter({ hasText: '8 reps ·' }).click()
+  await expect(page.locator('.record-chart').first()).toContainText('Heaviest')
+  await expect(page.locator('.record-chart').first()).toContainText('5.03 kg')
+  await page.locator('.record-chart').first().locator('summary').click()
+  await expect(page.locator('.record-chart').first().locator('details')).toContainText('5 kg')
+})
+
+test('sound preferences sync across tabs and controls remain usable without Web Audio', async ({
+  page,
+  context,
+}) => {
+  await page.addInitScript(() => Object.defineProperty(window, 'AudioContext', { value: undefined }))
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await setup(page)
+  const other = await context.newPage()
+  await other.goto('/')
+  await click(other, 'Mute sound effects')
+  await expect(page.getByRole('button', { name: 'Enable sound effects' })).toBeVisible()
+  await click(page, 'Enable sound effects')
+  await expect(other.getByRole('button', { name: 'Mute sound effects' })).toBeVisible()
+  await nav(page, 'Skills')
+  await click(page, 'Wall push-up, available')
+  await click(page, 'Mark comfortable')
+  await nav(other, 'Skills')
+  await expect(other.getByRole('button', { name: 'Knee push-up, available' })).toBeVisible()
+  expect(errors).toEqual([])
+})

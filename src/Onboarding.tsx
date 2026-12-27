@@ -11,12 +11,13 @@ import {
   Import,
   ShieldCheck,
 } from 'lucide-react'
-import { buildKeys, builds, moves, portrait, workoutName, type Build } from './catalog'
+import { buildKeys, builds, moves, workoutName, type Build } from './catalog'
 import { pretty, weekNames } from './dates'
 import { makePlan, scheduledFor, upcoming } from './engine'
-import { experience, rewards } from './experience'
+import { character, experience, rewards } from './experience'
 import { equipment, lengths, levels, programLengths, units, type Data, type Profile } from './model'
 import { ability, WeightField, usePlanDraft } from './Profile'
+import { SoundButton } from './sound'
 import { Choices, useApp } from './ui'
 
 export function needsSetup(data: Data) {
@@ -80,7 +81,7 @@ function FirstQuest({ profile, adjustment }: { profile: Profile; adjustment: num
 }
 
 export function Onboarding({ error, guided }: { error: boolean; guided: boolean }) {
-  const { data, update, go, open } = useApp()
+  const { data, update, go, open, look } = useApp()
   const [step, setStep] = useState(0)
   const existing = data.profile.configured
   const [build, setBuild] = useState<Build | undefined>(existing ? data.profile.build : undefined)
@@ -115,12 +116,14 @@ export function Onboarding({ error, guided }: { error: boolean; guided: boolean 
             Toji<em>Maker</em>
           </span>
         </div>
+        <SoundButton />
         {step === 0 && guided ? (
           <button type="button" className="link" onClick={() => open(null)}>
             Cancel
           </button>
         ) : step === 0 ? (
           <button
+            data-cue="page"
             type="button"
             className="link"
             onClick={() => {
@@ -132,7 +135,7 @@ export function Onboarding({ error, guided }: { error: boolean; guided: boolean 
             <ArrowRight size={16} />
           </button>
         ) : (
-          <button type="button" className="link" onClick={() => setStep(step - 1)}>
+          <button type="button" className="link" data-cue="close" onClick={() => setStep(step - 1)}>
             <ArrowLeft size={16} />
             Back
           </button>
@@ -161,7 +164,7 @@ export function Onboarding({ error, guided }: { error: boolean; guided: boolean 
             <div className="setup-heading">
               {step !== 0 && (
                 <div className="setup-art">
-                  <img src={portrait(profile.build, p.style)} alt="" />
+                  <img src={character(profile.build, p.style, look.letter)} alt="" />
                 </div>
               )}
               <h1 className="display" tabIndex={-1} ref={title}>
@@ -201,7 +204,7 @@ export function Onboarding({ error, guided }: { error: boolean; guided: boolean 
                       edit({ build: b })
                     }}
                   >
-                    <img src={portrait(b, p.style)} alt="" fetchPriority="high" />
+                    <img src={character(b, p.style, look.letter)} alt="" fetchPriority="high" />
                     <span className="build-check">
                       {b === build && <Check size={19} strokeWidth={3} />}
                     </span>
@@ -399,7 +402,12 @@ export function Onboarding({ error, guided }: { error: boolean; guided: boolean 
                 Stays on this device
               </span>
             )}
-            <button type="submit" className="primary" disabled={!canContinue}>
+            <button
+              type="submit"
+              className="primary"
+              data-cue={step < 3 ? 'page' : 'save'}
+              disabled={!canContinue}
+            >
               {step === 3 ? 'Save my plan' : step === 2 ? 'Preview plan' : 'Continue'}
               <ArrowRight size={19} />
             </button>

@@ -19,11 +19,11 @@ npm ci
 npm run dev
 ```
 
-Use the local address printed by Vite. To check the production build with its offline support, run `npm run build` and `npm run preview`. After the first successful production load on HTTPS or localhost, the service worker caches the entire app, including about 10 MB of silent videos and posters. Once the cache is ready, reopening or refreshing the app uses the new build. Open workouts continue without a forced reload.
+Use the local address printed by Vite. To check the production build with its offline support, run `npm run build` and `npm run preview`. After the first successful production load on HTTPS or localhost, the service worker caches the entire app, including about 12 MB of silent videos and posters, rank portraits and interface sounds. Once the cache is ready, reopening or refreshing the app uses the new build. Open workouts continue without a forced reload.
 
 ## Host on Vercel
 
-Import the project into Vercel with this directory as the project root. Select the Vite preset. [vercel.json](vercel.json) sets the build command to `npm run build`, output directory to `dist`, and headers for the site and service worker. Leave the install command on automatic. No environment variables, database or API keys are required. All four views use hash links, so reloading them uses the same entry document. See [Vercel's Vite guide](https://vercel.com/docs/frameworks/frontend/vite).
+Import the project into Vercel with this directory as the project root. Select the Vite preset. [vercel.json](vercel.json) sets the build command to `npm run build`, output directory to `dist`, and headers for the site and service worker. Leave the install command on automatic. No environment variables, database or API keys are required. All five views use hash links, so reloading them uses the same entry document. See [Vercel's Vite guide](https://vercel.com/docs/frameworks/frontend/vite).
 
 ## Move existing progress
 
@@ -37,7 +37,7 @@ Localhost, previews and the public site each have separate browser storage. Open
 
 - Lean emphasizes conditioning, Athletic alternates strength and conditioning, and Power prioritizes resistance work. These are training preferences. The art illustrates the three choices and does not predict a physical result.
 - The initial routine uses the selected build, current ability, upper and lower movement limits, equipment and standing-only or no-squat preferences. Pick 1–6 training days and 15–30 minutes. Days off offer an optional recovery routine.
-- Choose **Exercise guide** to search all 35 demonstrations or open a workout and tap a movement. Each silent clip has replay, scrubbing, half speed, written instructions and a form check. Reduced motion waits for a tap to play.
+- Choose **Exercise guide** to search all 40 demonstrations or open a workout and tap a movement. Each silent clip has replay, scrubbing, half speed, written instructions and a form check. Reduced motion waits for a tap to play.
 - Review equipment, movement limits and safety before starting. Choose the planned session, a lighter session or a rest day. A five-second countdown leads into three warm-up movements, a circuit of five moves and a cooldown. Each work and rest pair lasts one minute. Rest shows the next move. Practice and swaps pause the timer. Switching away also pauses it. Reopen an unfinished session from Home.
 - Completion requires the full timed main exercises. Skipping rest is fine. Partials preserve notes and active time without earning a streak. Reps and resistance are optional. A flagged movement is substituted in future plans until restored in **Personalize**. Reporting pain holds the plan for review.
 - Choose a 4-, 8- or 12-week program. Each completed training day counts once. Rest and missed days never advance the phase. Comfortable progress can add five seconds of work per minute within limits. Partial, lighter, swapped and recovery sessions never raise the pace. Set an optional walking goal and review the weekly totals in **Progress**.
@@ -61,6 +61,24 @@ Open the rank badge on Home or Progress for daily quests and rank milestones. Pl
 
 Level 1 takes 100 XP. Each next level costs 25 XP more, with excess carrying over. Ranks E, D, C, B, A and S unlock at levels 1, 4, 8, 12, 18 and 25. Leveling continues beyond S. Missed days never reset XP. Partial workouts, pain reports, weigh-ins and food logs earn no XP. Removing a walk also removes the XP associated with that date.
 
+## Skills, records and character evolution
+
+<p>
+  <img src="docs/skills.png" width="30%" alt="Skill tree with completed, available and locked steps">
+  <img src="docs/evolution.png" width="30%" alt="Previewing the Eclipse outfit">
+  <img src="docs/record.png" width="30%" alt="New dumbbell row record in the workout summary">
+</p>
+
+**Skills** has 14 steps across push-ups, squats, core and pull-ups. Open a step to watch the movement and see its requirements. Confirm **Mark comfortable** after you can do it comfortably with control. The next step respects your plan limits and equipment. Confirm access to a fixed bar on the pull-up path. Training holds pause practice. To undo a milestone, start with the most recently completed step on that path.
+
+Log an optional practice set when marking a skill or return later to log another set. Practice stays separate from workout credit, XP, difficulty and streaks. Plan changes preserve previous milestones.
+
+Open **Personal records** in Skills or Progress for the monthly report, exercise charts and set history. Your first result sets a baseline. A higher rep count at the same resistance or a heavier weight at the same reps earns a record. The workout interval must also match. Log seconds for holds. Practice has its own comparisons. Partial sessions, pain reports, unmeasured holds and dumbbell sets missing reps or weight are excluded. Resistance comparisons use tenths of a pound so a switch between 5 kg and 11 lb keeps the same history.
+
+Tap the character in Skills or open **Level & quests → Character evolution**. Rank E starts with Starter. D unlocks Training kit, C unlocks Night runner, B unlocks Storm aura, A unlocks Vanguard and S unlocks Eclipse. Auto-equip is on initially. Equipping an older look pins it until you enable auto-equip again. All six characters have their own portraits. Reduced motion disables the animated effects.
+
+**Sound effects** start at 45% after interaction. The speaker button mutes or restores them. Adjust volume in **Profile & data**. The setting stays in this browser and syncs across tabs independently of backups. The controls still work without Web Audio.
+
 ## Storage and safety
 
 This is a single-profile app for each browser and site origin. There are no accounts, cloud backups, analytics or health-data API calls. The journal and session state use local storage. Other people with access to the browser profile can read them. Clearing site data or closing a private browsing session can erase progress. In **Profile & data** users can export, import or delete their data. Exported JSON is unencrypted, so keep it private. Restoring a backup replaces the current profile and journal.
@@ -79,13 +97,17 @@ npm run build
 npm run test:e2e
 ```
 
-The browser suite serves the built project on local ports 4193 and 4194 and launches silent headless Chrome. Chrome must be installed. It checks profile choices, full and partial workouts, swaps, holds, all 35 videos offline, seeking, local data and backup transfers, tab synchronization, screen widths from 320 to 1440 pixels, simulated phone insets and automated accessibility rules. Mobile layouts are simulated in Chromium. Voice and vibration are mocked during the cue test.
+The browser suite serves the built project on local ports 4193 and 4194 and launches silent headless Chrome. Chrome must be installed. It checks profile choices, full and partial workouts, swaps, holds, all 40 videos offline, seeking, skill progression, records, rank unlocks, sound cues, local data and backup transfers, tab synchronization, screen widths from 320 to 1440 pixels, simulated phone insets and automated accessibility rules. Mobile layouts are simulated in Chromium. Voice and vibration are mocked during the cue test. Interface sounds use the real Web Audio API with browser output muted.
 
 ## Rebuild the demonstrations
 
 The original 2D exercise poses are in [scripts/pose.mjs](scripts/pose.mjs) and the character, equipment and scene renderer is in [scripts/illustrate.mjs](scripts/illustrate.mjs). The release includes ready-to-play files under `public/demos`. A normal site build needs no video encoder.
 
 Run `node scripts/clips.mjs review` to inspect pose sheets in `.review/poses`. To render fresh clips, install FFmpeg with libx264 on the path or set `FFMPEG_PATH` to its executable. Run `node scripts/clips.mjs build` for all movements or `node scripts/clips.mjs build sit wall` for selected movement IDs. Each silent H.264 loop streams directly to FFmpeg at 840 × 504 and 25 fps with a WebP preview. Rerun the production build and offline tests after editing.
+
+Run `node scripts/clips.mjs badges` for the 14 skill icons and `node scripts/evolution.mjs` for the portraits. The [art notes](design/evolution.md) include the source sheets and prompts. To rebuild the audio sprite and cue offsets from the original Sound effects, run `python scripts/effects.py design/originals/interface.wav` with NumPy and SoundFile installed.
+
+The new form cues draw on the [ACE pull-up guide](https://www.acefitness.org/resources/everyone/exercise-library/191/pull-ups/), [assisted hangs](https://redefiningstrength.com/exercises/machine-assisted-pull-ups/), [negative pull-ups](https://www.healthline.com/health/negative-pull-ups), [diamond push-ups](https://www.acefitness.org/about-ace/press-room/in-the-news/8284/what-muscles-do-pushups-work-tips-how-to-do-them-correctly-healthnews/) and [Mayo Clinic’s modified plank](https://www.mayoclinic.org/healthy-lifestyle/fitness/in-depth/core-strength/art-20546851).
 
 ## Maintenance
 
@@ -97,6 +119,8 @@ Run `node scripts/clips.mjs review` to inspect pose sheets in `.review/poses`. T
 | [src/Profile.tsx](src/Profile.tsx) | Body and training preferences |
 | [src/Onboarding.tsx](src/Onboarding.tsx), [src/journey.css](src/journey.css) | First-open questions and personalized preview |
 | [src/experience.ts](src/experience.ts), [src/Level.tsx](src/Level.tsx), [src/level.css](src/level.css) | Experience calculation, quest status, rank and level rewards |
+| [src/progression.ts](src/progression.ts), [src/Skills.tsx](src/Skills.tsx), [src/Records.tsx](src/Records.tsx), [src/skills.css](src/skills.css) | Milestones, rank portraits, practice logs and personal records |
+| [src/sound.tsx](src/sound.tsx), [src/cues.json](src/cues.json) | Interaction sounds, device volume and mute |
 | [src/Session.tsx](src/Session.tsx), [src/Guide.tsx](src/Guide.tsx), [src/coaching.ts](src/coaching.ts) | Player, demos, cues and substitutions |
 | [src/Feedback.tsx](src/Feedback.tsx), [src/Program.tsx](src/Program.tsx) | Feedback, walking, program progress and workout summary |
 | [src/Home.tsx](src/Home.tsx) | Dashboard and build selection |
