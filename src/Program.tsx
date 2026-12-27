@@ -297,7 +297,13 @@ export function Summary({ day, gain }: { day?: string; gain?: Gain }) {
           : '')
   return (
     <SheetFrame
-      title={data.hold ? 'Training paused' : log.complete ? 'Workout complete' : 'Partial workout'}
+      title={
+        data.hold
+          ? 'Training paused'
+          : log.complete
+            ? 'Workout complete' + (data.profile.playerName ? ', ' + data.profile.playerName : '')
+            : 'Partial workout'
+      }
     >
       <div className="results">
         {!!earned && <Victory gain={gain} earned={earned} />}

@@ -118,7 +118,6 @@ export function pendingFeedback(cue: Cue) {
 
 export function useInteractionFeedback() {
   useEffect(() => {
-    if (volume > 0) bytes ??= load()
     function click(event: MouseEvent) {
       if (!(event.target instanceof Element)) return
       const control = event.target.closest('button,a[href],summary,input,select,textarea')

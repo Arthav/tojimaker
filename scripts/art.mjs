@@ -17,11 +17,16 @@ for (const size of [192, 512]) {
     .toFile('public/icon-' + size + '.png')
 }
 const load = (name) => sharp(join(source, name + '.png'))
-const webp = (pipeline, name) => pipeline.webp({ quality: 88 }).toFile(join(out, name + '.webp'))
+const webp = (pipeline, name, quality = 88) =>
+  pipeline.webp({ quality }).toFile(join(out, name + '.webp'))
 const builds = ['lean', 'athletic', 'power']
 // Keep the full-resolution art sheets out of the offline cache.
-await webp(load('moon-gate'), 'moon-gate')
-await webp(load('moon-gate-mobile'), 'moon-gate-mobile')
+await webp(load('moon-gate').resize({ width: 1440, withoutEnlargement: true }), 'moon-gate', 73)
+await webp(
+  load('moon-gate-mobile').resize({ width: 820, withoutEnlargement: true }),
+  'moon-gate-mobile',
+  70,
+)
 // Each illustration on this sheet is a wide, independent scene.
 await webp(load('victory').resize({ width: 1240 }), 'victory')
 const artifacts = load('artifacts')
@@ -54,7 +59,7 @@ for (const style of [0, 1]) {
   const third = width / 3
   for (const [i, build] of builds.entries()) {
     const rect = { left: Math.round(i * third) + 4, top: 0, width: Math.floor(third) - 8, height }
-    await webp(sheet.clone().extract(rect), 'awakening-' + build + style)
+    await webp(sheet.clone().extract(rect), 'awakening-' + build + style, 75)
     // Match the small profile and wardrobe images to the selected starter.
     const face = { left: rect.left + [157, 139, 154][i], top: [78, 50, 0][i], width: 405, height: 405 }
     await webp(sheet.clone().extract(face).resize(160), build + style + '-avatar')

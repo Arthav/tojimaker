@@ -1,3 +1,4 @@
+import { MediaImage } from './MediaImage'
 import { StrictMode, useEffect, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -204,7 +205,7 @@ function App() {
                   aria-label="Profile and settings"
                   onClick={() => open({ kind: 'settings' })}
                 >
-                  <img
+                  <MediaImage
                     alt=""
                     src={character(profile.build, profile.style, look.letter, true)}
                     style={{ borderColor: look.tint }}

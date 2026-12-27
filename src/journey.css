@@ -528,6 +528,84 @@
   min-height: 44px;
   color: #e0dfe6;
 }
+.focus-options {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.focus-options button:first-child {
+  grid-column: 1/-1;
+}
+.focus-note strong,
+.plan-focus {
+  color: var(--accent);
+}
+.name-field small {
+  font-weight: 500;
+  color: var(--soft);
+  margin-left: 5px;
+}
+.name-field input {
+  margin-top: 7px;
+}
+.intro .setting {
+  display: grid;
+  gap: 10px;
+}
+.intro .setting .choices button {
+  min-height: 44px;
+}
+.intro .setting .choices button[aria-pressed='true'] {
+  background: var(--accent);
+  color: #050b19;
+}
+.plan-options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 8px;
+}
+.plan-options .link {
+  gap: 6px;
+  font-size: 14px;
+}
+.plan-options .link:disabled {
+  opacity: 0.65;
+}
+.stage-review h1,
+.profile-summary h3,
+.sheet-title h2 {
+  overflow-wrap: anywhere;
+}
+.plan-focus {
+  display: block;
+  font-weight: 800;
+}
+.quest-player {
+  display: flex;
+  white-space: nowrap;
+}
+.quest-player bdi {
+  max-width: 12em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 540px) {
+  .quest-player bdi {
+    max-width: clamp(44px, calc(100vw - 280px), 120px);
+  }
+  .focus-options button {
+    padding: 14px 11px;
+    font-size: 14px;
+    gap: 9px;
+  }
+  .setting .choices button,
+  .today-only .choices button {
+    padding-inline: 2px;
+    font-size: 13px;
+  }
+  .setting .setup-extra {
+    justify-self: start;
+  }
+}
 .setup-sheet .form-body {
   gap: 15px;
 }
@@ -725,8 +803,19 @@
   .intro:not(.stage-build, .stage-review) .setup-actions {
     margin-top: 0;
   }
-  .questions {
-    gap: 19px;
+  .questions.review-plan,
+  .intro.stage-review .setup-content {
+    gap: 12px;
+  }
+  .intro.stage-review .setup-heading {
+    min-height: clamp(80px, 11dvh, 96px);
+  }
+  .stage-review .setup-art {
+    width: clamp(62px, 9dvh, 75px);
+  }
+  .stage-review .plan-days > div {
+    padding: 7px 0;
+    gap: 3px;
   }
   .questions .line .choices button {
     min-height: 40px;
@@ -765,15 +854,16 @@
     gap: 7px;
   }
   .first-quest {
-    padding: 17px;
+    padding: 14px 16px;
   }
   .first-quest h2.display {
     font-size: 28px;
+    margin-block: 8px;
   }
   .quest-moves {
     grid-template-columns: 1fr;
     gap: 7px;
-    padding: 14px 0 6px;
+    padding: 12px 0 6px;
   }
   .quest-moves div {
     display: flex;
@@ -782,7 +872,7 @@
     font-size: 14px;
   }
   .quest-moves img {
-    width: 57px;
+    width: 50px;
     margin: 0;
   }
 }
@@ -1013,5 +1103,41 @@
   }
   .local-hint {
     font-size: 11px;
+  }
+}
+@media (max-width: 620px) and (max-height: 710px) {
+  .intro.stage-ability .setup-options button {
+    padding-block: 8px;
+  }
+  .stage-gear .setting {
+    gap: 6px;
+  }
+  .stage-gear .setting .choices button {
+    min-height: 40px;
+  }
+  .stage-gear .setup-options .switch {
+    padding-block: 9px;
+    min-height: 44px;
+  }
+  .stage-gear .setting p {
+    font-size: 13px;
+  }
+  .intro.stage-gear .setup-content {
+    gap: 10px;
+  }
+  .stage-review .first-quest {
+    padding: 12px;
+  }
+  .stage-review .first-quest h2.display {
+    font-size: 23px;
+  }
+  .stage-review .quest-moves {
+    gap: 5px;
+  }
+  .stage-review .quest-moves img {
+    width: 40px;
+  }
+  .stage-review .quest-moves div {
+    font-size: 13px;
   }
 }

@@ -1,6 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildKeys, moves, rotations, standing, workoutKeys } from '../src/catalog'
+import {
+  buildKeys,
+  moves,
+  priorities,
+  rotations,
+  standing,
+  workoutKeys,
+  type Priority,
+} from '../src/catalog'
 import { daysBetween, shift, weekday } from '../src/dates'
 import { coaching, movementGroups, substitutions } from '../src/coaching'
 import { experience, levelAt, ranks, equipped, character } from '../src/experience'
@@ -39,6 +47,47 @@ seed.profile.minutes = 25
 const profile = seed.profile
 const plan = makePlan('ignition', profile, 0)
 const state = begin(plan)
+
+test('personal priorities lead every third scheduled session and keep rest days and other builds intact', () => {
+  for (const build of buildKeys) {
+    const base = { ...profile, build }
+    const days = Array.from({ length: 28 }, (_, i) => shift(day, i))
+    const active = days.filter((date) => base.days.includes(weekday(date)))
+    assert.deepEqual(
+      active.map((date) => scheduled(base, date)),
+      [...rotations[build], ...rotations[build]],
+    )
+    for (const priority of Object.keys(priorities) as Priority[]) {
+      const custom = { ...base, priority }
+      const sequence = active.map((date) => scheduled(custom, date))
+      const others = rotations[build].filter((id) => id !== priority)
+      assert.deepEqual(
+        sequence.filter((_, i) => i % 3 === 0),
+        Array(4).fill(priority),
+      )
+      assert.deepEqual(
+        sequence.filter((_, i) => i % 3 !== 0),
+        [...others, ...others].slice(0, 8),
+      )
+      for (const date of days.filter((date) => !active.includes(date)))
+        assert.equal(scheduled(custom, date), 'flow')
+      for (const id of sequence) assert.equal(makePlan(id, custom, 0).exercises.length, 5)
+    }
+  }
+})
+
+test('legacy backups and optional personalization both validate, unrecognized choices do not', () => {
+  const old = fresh(day)
+  assert.deepEqual(schema.parse(old), old)
+  const personalized = {
+    ...old,
+    profile: { ...old.profile, playerName: 'Ren', priority: 'core', returning: true },
+  }
+  assert.deepEqual(schema.parse(personalized), personalized)
+  for (const invalid of [{ priority: 'flow' }, { playerName: 'a'.repeat(19) }, { returning: 'true' }]) {
+    assert.equal(schema.safeParse({ ...old, profile: { ...old.profile, ...invalid } }).success, false)
+  }
+})
 
 test('all four skill paths need confirmed practice and honor plan restrictions without changing XP', () => {
   const data = fresh(day)

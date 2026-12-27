@@ -1,4 +1,4 @@
-import { continueThrough, toProgramLength, toSessionLength } from './setup'
+import { continueThrough, toSessionLength } from './setup'
 import { test, expect } from '@playwright/test'
 import { fresh, storageKey } from '../src/model'
 import { advance, begin, finish, makePlan, sequence } from '../src/engine'
@@ -19,7 +19,7 @@ test('changes made in another tab are visible before any later writes', async ({
   await expect(other.locator('.check-row.weight')).toContainText('72.5')
   await other.reload()
   await expect(other.getByRole('dialog')).toHaveAccessibleName('Personalize your plan')
-  await continueThrough(other, ...toProgramLength)
+  await continueThrough(other, 'Target build', ...toSessionLength, 'Session length', 'Training days')
   await other.getByRole('button', { name: 'Track weight' }).click()
   await expect(other.getByLabel('Today’s weight', { exact: true })).toHaveValue('72.5')
   await other.getByRole('button', { name: 'Close' }).click()

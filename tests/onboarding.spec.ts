@@ -1,20 +1,22 @@
 import { expect, test, type Page } from '@playwright/test'
 import { storageKey } from '../src/model'
-import { continueThrough, toProgramLength, toSessionLength } from './setup'
+import { continueThrough, toSchedule, toSessionLength } from './setup'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const tap = (page: Page, name: string) => button(page, name).tap()
 
-test('a first visit shows one question at a time, including optional follow-ups', async ({ page }) => {
+test('five guided steps group related choices and keep optional follow-ups separate', async ({
+  page,
+}) => {
   await page.goto('/')
   const progress = page.getByRole('progressbar', { name: 'Plan setup' })
-  await expect(progress).toHaveAttribute('aria-valuetext', 'Step 1 of 7')
+  await expect(progress).toHaveAttribute('aria-valuetext', 'Step 1 of 5')
   await tap(page, 'Lean Cardio & endurance')
   await tap(page, 'Continue')
   const form = page.locator('.intro-form')
-  async function question(label: string) {
+  async function question(label: string, count = 1) {
     await expect(form.getByRole('group', { name: label, exact: true })).toBeVisible()
-    await expect(form.getByRole('group')).toHaveCount(1)
+    await expect(form.getByRole('group')).toHaveCount(count)
     await expect(form.getByRole('spinbutton')).toHaveCount(0)
     await expect(page.locator('h1')).toBeFocused()
   }
@@ -22,10 +24,11 @@ test('a first visit shows one question at a time, including optional follow-ups'
   await expect(button(page, 'Dumbbells')).toHaveCount(0)
   await page.getByRole('button', { name: /^Advanced/ }).tap()
   await tap(page, 'Continue')
-  await question('Equipment')
-  await tap(page, 'Dumbbells')
+  await question('Training focus')
   await tap(page, 'Continue')
-  await question('Movement preferences')
+  await question('Equipment', 2)
+  await question('Movement preferences', 2)
+  await tap(page, 'Dumbbells')
   await tap(page, 'Adjust individual movements')
   await question('Push-up limit')
   await expect(progress).toHaveAttribute('aria-valuetext', 'Limits 1 of 2')
@@ -34,15 +37,14 @@ test('a first visit shows one question at a time, including optional follow-ups'
   await question('Leg exercise limit')
   await tap(page, 'Chair stand')
   await tap(page, 'Continue')
-  await question('Session length')
-  await expect(progress).toHaveAttribute('aria-valuetext', 'Step 5 of 7')
+  await question('Session length', 2)
+  await question('Training days', 2)
+  await expect(progress).toHaveAttribute('aria-valuetext', 'Step 5 of 5')
   await expect(button(page, '25 min')).toHaveAttribute('aria-pressed', 'true')
   await tap(page, '30 min')
-  await tap(page, 'Continue')
-  await question('Training days')
-  await tap(page, 'Continue')
+  await tap(page, '4-week program')
   await question('Program length')
-  await expect(progress).toHaveAttribute('aria-valuetext', 'Step 7 of 7')
+  await expect(progress).toHaveAttribute('aria-valuetext', 'Step 5 of 5')
   await tap(page, 'Track weight')
   await expect(form.getByRole('spinbutton')).toHaveCount(1)
   await page.getByLabel('Today’s weight').fill('70')
@@ -96,7 +98,7 @@ test('both entry points after Explore first also isolate each question', async (
 test('backing out of invalid weight tracking cannot save a partial number', async ({ page }) => {
   await page.goto('/')
   await tap(page, 'Athletic Strength & agility')
-  await continueThrough(page, ...toProgramLength)
+  await continueThrough(page, ...toSchedule)
   await tap(page, 'Track weight')
   const weight = page.getByLabel('Today’s weight')
   await weight.pressSequentially('7654')

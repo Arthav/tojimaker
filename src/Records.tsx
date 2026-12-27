@@ -1,3 +1,4 @@
+import { MediaImage } from './MediaImage'
 import { useState } from 'react'
 import { ChevronDown, ChevronRight, Trophy } from 'lucide-react'
 import { moves } from './catalog'
@@ -42,7 +43,7 @@ function RecordRow({ series: s, select }: { series: Series; select: () => void }
   const { data } = useApp()
   return (
     <button className="record-row" onClick={select}>
-      <img src={'/demos/' + s.move + '.webp'} alt="" />
+      <MediaImage thumbnail src={'/demos/' + s.move + '.webp'} alt="" />
       <span className="grow">
         {moves[s.move][0]}
         <small>{s.context}</small>

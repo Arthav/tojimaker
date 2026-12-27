@@ -8,13 +8,32 @@
     <link rel="icon" href="/mark.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="preload" as="font" href="/node_modules/@fontsource/anton/files/anton-latin-400-normal.woff2" type="font/woff2" crossorigin />
+    <link rel="preload" as="font" href="/node_modules/@fontsource/anton/files/anton-latin-400-normal.woff2" type="font/woff2" crossorigin fetchpriority="low" />
     <link rel="preload" as="font" href="/node_modules/@fontsource-variable/oxanium/files/oxanium-latin-wght-normal.woff2" type="font/woff2" crossorigin />
     <title>TojiMaker — Training</title>
+    <style>
+      html,body{margin:0;background:#050b19}
+      #boot{min-height:100dvh;display:grid;align-content:center;justify-items:center;gap:16px;background:radial-gradient(ellipse at center,#102c56,transparent 65%);color:white;font:italic 900 24px/1.2 system-ui,sans-serif;text-transform:uppercase}
+      #boot svg{width:74px;filter:drop-shadow(0 0 24px #459aff90)}
+      #boot em{color:#79dcff}
+      #boot progress{width:132px;height:6px;accent-color:#79dcff}
+      #boot a{color:#c1eaff;font:600 14px system-ui;text-transform:none;animation:offer-reload 8s step-end!important}
+      @keyframes offer-reload{from{visibility:hidden}to{visibility:visible}}
+    </style>
   </head>
   <body>
-    <div id="root"></div>
-    <noscript>Enable JavaScript to run TojiMaker. Your workout data stays in this browser.</noscript>
+    <noscript><style>#boot{display:none}</style>Enable JavaScript to run TojiMaker. Your workout data stays in this browser.</noscript>
+    <div id="root">
+      <div id="boot" role="status">
+        <svg viewBox="0 0 64 64" fill="#79dcff" aria-hidden="true">
+          <path id="mark-half" fill-rule="evenodd" d="M32 12 23 10l2 6L14 11 1 1l6 20-5-2 9 14-4 1 5 10 10 6 2-5 2 10 6 6V42l-5 2-5-6 7 2 3-5zM11 21l15 6 3 7-11-4z"/>
+          <use href="#mark-half" transform="translate(64 0) scale(-1 1)"/>
+        </svg>
+        <span>Toji<em>Maker</em></span>
+        <progress aria-label="Loading TojiMaker"></progress>
+        <a href="">Reload app</a>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

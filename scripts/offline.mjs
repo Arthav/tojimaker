@@ -22,7 +22,22 @@ const paths = ${JSON.stringify(precache)}
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const store = await caches.open(name)
-    await store.addAll(paths.map(url => new Request(url,{cache:'reload'})))
+    // Give active exercises priority over the rest of the offline library.
+    const media = paths.filter(url=>/\\.(mp4|webp|wav)$/.test(url)||url.startsWith('/assets/libraryPreviews-'))
+    await store.addAll(paths.filter(url=>!media.includes(url)).map(url=>new Request(url,{cache:'no-cache'})))
+    const queue = media.sort((a,b)=>Number(a.endsWith('.mp4'))-Number(b.endsWith('.mp4')))
+    async function fill() {
+      while(queue.length) {
+        const request = new Request(queue.shift(),{priority:'low',cache:'no-cache'})
+        try {
+          await store.add(request)
+        } catch {
+          // An interrupted download gets another chance without purging a working install.
+          await store.add(request)
+        }
+      }
+    }
+    await Promise.all([fill(),fill()])
     await self.skipWaiting()
   })())
 })

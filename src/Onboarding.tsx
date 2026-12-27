@@ -1,3 +1,4 @@
+import { MediaImage, preloadPreviews } from './MediaImage'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   ArrowLeft,
@@ -11,13 +12,13 @@ import {
   ShieldCheck,
 } from 'lucide-react'
 import { Arena, PlayerArt } from './Awakening'
-import { builds, moves, workoutName, type Build } from './catalog'
+import { builds, moves, priorities, workoutName, type Build } from './catalog'
 import { pretty, weekNames } from './dates'
 import { makePlan, scheduledFor, upcoming } from './engine'
 import { nextSessionXP } from './experience'
-import { equipment, suggestedMinutes, type Data, type Profile } from './model'
+import { equipment, movementLimits, suggestedMinutes, type Data, type Profile } from './model'
 import { usePlanDraft } from './Profile'
-import { nextStep, readSetupDraft, useSetupSteps } from './setupDraft'
+import { nextGuidedStep, readSetupDraft, useSetupSteps } from './setupDraft'
 import { BuildChoices, headings, SetupProgress, SetupQuestion } from './SetupQuestion'
 import { SoundButton } from './sound'
 import { useApp } from './ui'
@@ -31,6 +32,7 @@ function FirstQuest({ profile, adjustment }: { profile: Profile; adjustment: num
   const { data, today, xp: status } = useApp()
   const draft = { ...data, profile, adjustment }
   const prize = nextSessionXP(status.days)
+  const limits = movementLimits(profile)
   const id = scheduledFor(draft, today)
   const { date, plan } =
     id === 'flow' || status.completed
@@ -55,17 +57,23 @@ function FirstQuest({ profile, adjustment }: { profile: Profile; adjustment: num
         <Dumbbell size={16} />
         {equipment(plan.exercises)}
       </p>
+      {limits && (
+        <p>
+          <BadgeCheck size={16} />
+          {limits}
+        </p>
+      )}
       <div className="quest-moves">
         {plan.exercises.map((m) => (
           <div key={m}>
-            <img alt="" src={'/demos/' + m + '.webp'} />
+            <MediaImage thumbnail alt="" src={'/demos/' + m + '.webp'} />
             <span>{moves[m][0]}</span>
           </div>
         ))}
       </div>
       <p>
-        {date !== today && !status.completed && 'Today is a rest day. '}Includes a 6-minute warm-up and
-        4-minute cooldown.
+        {date !== today && !status.completed && 'Today is a rest day. '}Includes 6 min warm-up and 4 min
+        cooldown.
       </p>
     </div>
   )
@@ -73,7 +81,12 @@ function FirstQuest({ profile, adjustment }: { profile: Profile; adjustment: num
 
 export function Onboarding({ error, guided }: { error: boolean; guided: boolean }) {
   const { data, update, go, open, xp } = useApp()
-  const [restored] = useState(readSetupDraft)
+  const [restored] = useState(() => {
+    // An unfinished first visit can remain in this tab after a plan is saved elsewhere.
+    // Reopening the editor must start from the saved profile in that case.
+    const saved = readSetupDraft()
+    return saved?.guided === guided ? saved : undefined
+  })
   const existing = data.profile.configured
   const [build, setBuild] = useState<Build | undefined>(
     restored?.selected ? restored.choices.build : existing ? data.profile.build : undefined,
@@ -90,10 +103,12 @@ export function Onboarding({ error, guided }: { error: boolean; guided: boolean 
   const title = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
     window.scrollTo(0, 0)
+    if (question === 'focus') void preloadPreviews()
     title.current?.focus({ preventScroll: true })
   }, [question])
 
-  const canContinue = !!build && (validDays || (question !== 'days' && !reviewing))
+  const canContinue =
+    !!build && (validDays || (question !== 'days' && question !== 'schedule' && !reviewing))
   function submit(e: FormEvent) {
     e.preventDefault()
     if (!canContinue) return
@@ -117,7 +132,7 @@ export function Onboarding({ error, guided }: { error: boolean; guided: boolean 
             Toji<em>Maker</em>
           </span>
         </div>
-        <SetupProgress step={question} />
+        <SetupProgress step={question} guided />
         <SoundButton />
         {pickingBuild && guided ? (
           <button type="button" className="link" onClick={() => leave(() => open(null))}>
@@ -164,11 +179,25 @@ export function Onboarding({ error, guided }: { error: boolean; guided: boolean 
                 </div>
               )}
               <h1 className="display" tabIndex={-1} ref={title}>
-                {headings[question][0]} <em>{headings[question][1]}</em>
+                {reviewing && profile.playerName ? (
+                  <>
+                    <bdi>{profile.playerName}</bdi>’s <em>plan</em>
+                  </>
+                ) : (
+                  <>
+                    {headings[question][0]} <em>{headings[question][1]}</em>
+                  </>
+                )}
               </h1>
               {reviewing && (
                 <p>
-                  {builds[profile.build].name} · {profile.level} · {profile.weeks} weeks
+                  {builds[profile.build].name} · {profile.returning ? 'Returning' : profile.level} ·{' '}
+                  {profile.weeks} weeks
+                  {profile.priority && (
+                    <span className="plan-focus">
+                      {priorities[profile.priority]} every third session
+                    </span>
+                  )}
                 </p>
               )}
             </div>
@@ -211,9 +240,10 @@ export function Onboarding({ error, guided }: { error: boolean; guided: boolean 
                 </div>
                 {validDays && <FirstQuest profile={profile} adjustment={adjustment} />}
                 <p className="setup-hint">
-                  <BadgeCheck size={20} />
-                  {!existing && 'Finish a session to reach Level 2. '}Your feedback sets the pace for the
-                  next workout.
+                  <BadgeCheck size={19} />
+                  {xp.level === 1
+                    ? 'Finish a workout to reach Level 2.'
+                    : 'Your feedback sets the next workout’s pace.'}
                 </p>
               </div>
             )}
@@ -242,7 +272,7 @@ export function Onboarding({ error, guided }: { error: boolean; guided: boolean 
             >
               {reviewing
                 ? 'Save my plan'
-                : nextStep(question) === 'review'
+                : nextGuidedStep(question) === 'review'
                   ? 'Preview plan'
                   : 'Continue'}
               <ChevronsRight size={21} />

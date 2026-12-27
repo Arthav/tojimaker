@@ -2,13 +2,15 @@
 
 A mobile-first fitness web app for adults. Choose a build to set your training focus. **Switch artwork** changes your character without changing the workout. The arena takes on your build’s color, and Home shows the character and outfit you’ve equipped. The opening is silent and respects reduced motion.
 
-First-time setup asks seven questions, one at a time, then previews your first workout. Use **Back** to change an answer. For more detail, choose **Adjust individual movements** on the movement screen or **Track weight** on the program length screen. Both are optional. Unsaved weight entries clear on refresh.
+First-time setup has five screens. Choose a build, a starting point, a training focus, equipment and movement limits, then a weekly schedule. **Returning** starts you with shorter intervals after a break. **Keep it varied** follows your build’s usual rotation. Choose a particular focus to train it first and every third scheduled session after that. Your player name is optional.
+
+Review your actual first workout, including exercises, time, equipment and rest intervals. Use **Back** to change an answer before saving. **Adjust individual movements**, program length and **Track weight** are optional. Unsaved weight entries clear on refresh. See [the research behind setup](docs/onboarding-research.md).
 
 Choose **Import backup** to move existing progress or **Explore first** to browse. Until you save a plan, setup reopens when you return. You can dismiss it and use **Personalize myself** at the top of Home later. **Set up & start** asks four questions before you review your session. Choose **All plan settings** there for the full setup. After saving, use **Personalize myself** to edit your plan or **Profile & data → Guided setup** to repeat the questions between sessions.
 
 On **Home**, start or resume today's workout at the top. The daily quest previews the XP available for completing your workout, including any consistency bonus. Tap the level bar below it to see your quests. Use **Daily check-in** for weight, calories, water and walking. **View program** shows your training phases, **Change build** switches your focus, and **Weekly plan** opens the next seven days in Workouts.
 
-[Opening screen](docs/awakening.png) · [Phone preview](docs/phone.png) · [Desktop preview](docs/desktop.png) · [Workout library](docs/library.png)
+[Opening screen](docs/awakening.png) · [Training focus](docs/focus.png) · [Plan preview](docs/onboarding.png) · [Phone preview](docs/phone.png) · [Desktop preview](docs/desktop.png) · [Workout library](docs/library.png)
 
 <p>
   <img src="docs/guide.png" width="30%" alt="Searchable illustrated exercise guide">
@@ -25,7 +27,7 @@ npm ci
 npm run dev
 ```
 
-Use the local address printed by Vite. To check the production build with its offline support, run `npm run build` and `npm run preview`. After the first successful production load on HTTPS or localhost, the service worker caches the entire app, including about 17 MB of silent videos and posters, rank portraits and interface sounds. Once the cache is ready, reopening or refreshing the app uses the new build. Open workouts continue without a forced reload.
+Use the local address printed by Vite. To check the production build with its offline support, run `npm run build` and `npm run preview`. On HTTPS or localhost, the service worker caches the app first and downloads media in the background, two files at a time. The full offline package is about 25 MB, including 17 MB of silent videos and posters. Wait for installation to finish before going offline. Once the cache is ready, reopening or refreshing the app uses the new build. Open workouts continue without a forced reload.
 
 ## Host on Vercel
 
@@ -43,7 +45,8 @@ Localhost, previews and the public site each have separate browser storage. Open
 
 - Lean emphasizes conditioning, Athletic alternates strength and conditioning, and Power prioritizes resistance work. These are training preferences. The art illustrates the three choices and does not predict a physical result.
 - The initial routine uses the selected build, current ability, upper and lower movement limits, equipment and standing-only or no-squat preferences. Pick 1–6 training days and 15–30 minutes. Days off offer an optional recovery routine.
-- Choose **Exercise guide** to search all 40 demonstrations or open a workout and tap a movement. Each silent clip has replay, scrubbing, half speed, written instructions and a form check. Reduced motion waits for a tap to play.
+- Choose **Exercise guide** to search all 40 demonstrations or open a workout and tap a movement. Cards share lightweight previews. While a video loads, a still of that movement and written instructions remain visible. **Retry demo** reloads a failed clip in place. Each silent clip has replay, scrubbing, half speed and a form check. Reduced motion waits for a tap to play.
+- **Adjust today only** lets you shorten a session or leave the dumbbells out. These changes keep your normal plan and cannot increase your next workout’s pace.
 - Review equipment, movement limits and safety before starting. Choose the planned session, a lighter session or a rest day. A five-second countdown leads into three warm-up movements, a circuit of five moves and a cooldown. Each work and rest pair lasts one minute. Rest shows the next move. Practice and swaps pause the timer. Switching away also pauses it. Reopen an unfinished session from Home.
 - Completion requires the full timed main exercises. Skipping rest is fine. Partials preserve notes and active time without earning a streak. Reps and resistance are optional. A flagged movement is substituted in future plans until restored in **Personalize myself**. Reporting pain holds the plan for review.
 - Choose a 4-, 8- or 12-week program. Each completed training day counts once. Rest and missed days never advance the phase. Comfortable progress can add five seconds of work per minute within limits. Partial, lighter, swapped and recovery sessions never raise the pace. Set an optional walking goal and review the weekly totals in **Progress**.
@@ -129,6 +132,7 @@ The new form cues draw on the [ACE pull-up guide](https://www.acefitness.org/res
 | [src/Profile.tsx](src/Profile.tsx) | Body and training preferences |
 | [src/SetupQuestion.tsx](src/SetupQuestion.tsx), [src/setupDraft.ts](src/setupDraft.ts) | Shared setup questions, progress, navigation and draft storage |
 | [src/Onboarding.tsx](src/Onboarding.tsx), [src/journey.css](src/journey.css) | First-open questions and personalized preview |
+| [src/MediaImage.tsx](src/MediaImage.tsx), [vite.config.ts](vite.config.ts) | Opening portraits and shared thumbnails generated from the original artwork at build time |
 | [src/Awakening.tsx](src/Awakening.tsx), [src/awakening.css](src/awakening.css) | Arena, character artwork, build colors and motion |
 | [src/experience.ts](src/experience.ts), [src/Level.tsx](src/Level.tsx), [src/level.css](src/level.css) | Experience calculation, quest status, rank and level rewards |
 | [src/Victory.tsx](src/Victory.tsx), [src/victory.css](src/victory.css) | Workout and walk results, level and rank reveals, outfit preview and replay |

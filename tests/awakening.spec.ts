@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { shift } from '../src/dates'
 import { advance, begin, finish, makePlan, sequence } from '../src/engine'
 import { fresh, storageKey } from '../src/model'
-import { continueThrough, toProgramLength } from './setup'
+import { continueThrough, toSchedule } from './setup'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 
@@ -29,7 +29,7 @@ test('the selected athlete carries through setup, reload and the daily quest off
   await continueThrough(page, 'Target build')
   await page.reload()
   await expect(page.locator('.setup-art img')).toHaveAttribute('src', portrait)
-  await continueThrough(page, ...toProgramLength.slice(1))
+  await continueThrough(page, ...toSchedule.slice(1))
   await button(page, 'Preview plan').click()
   await button(page, 'Save my plan').click()
   await expect(page.locator('.hero-art')).toHaveAttribute('src', portrait)

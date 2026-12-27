@@ -1,3 +1,4 @@
+import { MediaImage } from './MediaImage'
 import { createContext, useContext, useLayoutEffect, useRef, type ReactNode } from 'react'
 import {
   ArrowLeft,
@@ -59,7 +60,7 @@ export function Heading({
 }) {
   return (
     <div className={art ? 'chapter' : 'section-head'} data-art={art}>
-      {art && <img src={'/art/' + art + '.webp'} alt="" />}
+      {art && <MediaImage src={'/art/' + art + '.webp'} alt="" />}
       <h2>
         <span className="display">{children}</span>
       </h2>

@@ -1,3 +1,4 @@
+import { MediaImage } from './MediaImage'
 import { useLayoutEffect, useRef, useState, type FormEvent, type Ref } from 'react'
 import { ArrowRight, Check, Dumbbell, Play, SlidersHorizontal } from 'lucide-react'
 import { buildKeys, builds, moves, type Workout } from './catalog'
@@ -15,7 +16,7 @@ import {
 } from './model'
 import { Choices, SheetFrame, useApp } from './ui'
 import { arenaPortrait, character } from './experience'
-import { ability, headings, SetupProgress, SetupQuestion, WeightField } from './SetupQuestion'
+import { ability, headings, PlanFocus, SetupProgress, SetupQuestion, WeightField } from './SetupQuestion'
 import { nextStep, type Question } from './setupDraft'
 export { ability, WeightField } from './SetupQuestion'
 
@@ -25,6 +26,8 @@ export function usePlanDraft(suggestedMinutes?: Profile['minutes'], restored?: P
   const [p, setP] = useState<Profile>(() => ({
     ...data.profile,
     minutes: suggestedMinutes ?? data.profile.minutes,
+    // Cleared optional fields are absent from the serialized draft.
+    ...(restored && { playerName: undefined, priority: undefined, returning: undefined }),
     ...restored,
   }))
   const [weight, setWeight] = useState(
@@ -42,19 +45,29 @@ export function usePlanDraft(suggestedMinutes?: Profile['minutes'], restored?: P
 
   const daysChanged =
     p.days.length !== data.profile.days.length || p.days.some((d) => !data.profile.days.includes(d))
-  const changed = data.profile.build !== p.build || daysChanged
+  const focusChanged = data.profile.priority !== p.priority
+  const changed = data.profile.build !== p.build || daysChanged || focusChanged
   // Switching training focus alone must not restart the current program.
   const changedProgram = !data.profile.configured || (p.weeks ?? 4) !== (data.profile.weeks ?? 4)
   const profile = {
     ...p,
+    playerName: p.playerName?.trim() || undefined,
     started: changedProgram ? today : (data.profile.started ?? data.profile.anchor),
     weeks: p.weeks ?? 4,
     configured: true,
     goal: goal ? kg(+goal, p.unit) : null,
-    anchor: daysChanged || !data.profile.configured ? today : p.anchor,
+    anchor: daysChanged || focusChanged || !data.profile.configured ? today : p.anchor,
   }
   const weights = weight ? { ...data.weights, [today]: kg(+weight, p.unit) } : data.weights
-  const adjustment = data.hold ? -2 : p.level === data.profile.level ? data.adjustment : 0
+  // Start a returner gently once, then keep any pace earned through feedback.
+  const sameStart = p.level === data.profile.level && p.returning === data.profile.returning
+  const adjustment = data.hold
+    ? -2
+    : sameStart
+      ? data.adjustment
+      : p.returning
+        ? Math.min(-1, data.adjustment)
+        : 0
 
   return { p, edit, weight, setWeight, goal, setGoal, changeUnit, changed, profile, weights, adjustment }
 }
@@ -83,7 +96,7 @@ function ProfileBuild({ draft, title }: { draft: PlanDraft; title?: Ref<HTMLHead
             aria-pressed={p.build === b}
             onClick={() => edit({ build: b })}
           >
-            <img alt="" src={arenaPortrait(b, p.style, look.letter)} />
+            <MediaImage alt="" src={arenaPortrait(b, p.style, look.letter)} />
             {p.build === b && (
               <span className="tick">
                 <Check size={15} strokeWidth={3} />
@@ -95,7 +108,15 @@ function ProfileBuild({ draft, title }: { draft: PlanDraft; title?: Ref<HTMLHead
           </button>
         ))}
       </div>
-      <p>{builds[p.build].focus} · This sets your training focus. Results vary by person.</p>
+      <p>{builds[p.build].focus} · Results vary by person.</p>
+      <details className="limits">
+        <summary>
+          Player name & training focus <SlidersHorizontal size={16} />
+        </summary>
+        <div className="stack">
+          <PlanFocus draft={draft} />
+        </div>
+      </details>
     </div>
   )
 }
@@ -252,9 +273,13 @@ export function ProfileEditor({ start, reviewing = false }: { start?: Workout; r
                 label="Current ability"
                 items={levels}
                 value={p.level}
-                change={(level) => edit({ level })}
+                change={(level) => edit({ level, returning: undefined })}
               />
-              <p>{ability[p.level]}</p>
+              <p>
+                {p.returning
+                  ? 'Returning after a break. Your feedback sets the pace.'
+                  : ability[p.level]}
+              </p>
               <details className="limits">
                 <summary>
                   Adjust individual movements <SlidersHorizontal size={16} />
@@ -441,11 +466,12 @@ export function ProfileSummary() {
   } = useApp()
   return (
     <div className="profile-summary">
-      <img src={character(p.build, p.style, look.letter, true)} alt="" />
+      <MediaImage src={character(p.build, p.style, look.letter, true)} alt="" />
       <div>
-        <h3>{builds[p.build].name} build</h3>
+        <h3>{p.playerName || builds[p.build].name + ' build'}</h3>
         <p>
-          {p.level} · {p.days.length} days a week
+          {p.returning ? 'Returning' : p.level} · {p.days.length} {p.days.length === 1 ? 'day' : 'days'}{' '}
+          a week
         </p>
       </div>
       <button

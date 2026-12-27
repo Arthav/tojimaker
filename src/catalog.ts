@@ -266,6 +266,14 @@ export const workouts = {
   },
 } as const satisfies Record<string, { name: string; title: string; type: Build; patterns: Pattern[] }>
 export type Workout = keyof typeof workouts
+// A priority changes the rotation independently of the selected character.
+export const priorities = {
+  upper: 'Upper body',
+  legs: 'Lower body',
+  core: 'Core',
+  rush: 'Cardio',
+} as const satisfies Partial<Record<Workout, string>>
+export type Priority = keyof typeof priorities
 export const workoutKeys = Object.keys(workouts) as Workout[]
 export const workoutName = (id: Workout) => workouts[id].name + ' ' + workouts[id].title
 const covers: Partial<Record<Workout, string>> = { ignition: 'hero', rush: 'run', forge: 'strong' }

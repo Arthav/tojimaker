@@ -1,3 +1,4 @@
+import { MediaImage } from './MediaImage'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowRight, CirclePlay, Maximize2, Pause, Play, RotateCcw, Search } from 'lucide-react'
 import { matchesSearch, moves, type Move } from './catalog'
@@ -11,12 +12,34 @@ export function Film({ move, expand }: { move: Move; expand?: () => void }) {
   const [playing, change] = useState(false)
   const [slow, speed] = useState(false)
   const [error, failed] = useState(false)
+  const [ready, setReady] = useState(false)
+  const [waiting, setWaiting] = useState(false)
   const [position, seek] = useState(0)
   const title = moves[move][0]
-  const toggleLabel = playing ? 'Pause demo' : 'Play demo'
+  const toggleLabel = error
+    ? 'Retry demo'
+    : waiting
+      ? 'Cancel loading'
+      : playing
+        ? 'Pause demo'
+        : 'Play demo'
   const poster = '/demos/' + move + '.webp'
   function play() {
-    void video.current?.play().catch(() => change(false))
+    const player = video.current
+    if (!player) return
+    if (player.error) {
+      failed(false)
+      setReady(false)
+      player.load()
+      player.playbackRate = slow ? 0.5 : 1
+    }
+    setWaiting(player.readyState < 3)
+    void player.play().catch((reason: DOMException) => {
+      if (reason.name === 'AbortError') return
+      setWaiting(false)
+      change(false)
+      if (reason.name !== 'NotAllowedError') failed(true)
+    })
   }
   useEffect(() => {
     const player = video.current!
@@ -49,10 +72,19 @@ export function Film({ move, expand }: { move: Move; expand?: () => void }) {
           muted
           loop
           playsInline
-          preload="auto"
+          preload="none"
           aria-label={title + ' demonstration'}
-          onPlaying={() => change(true)}
-          onPause={() => change(false)}
+          onLoadedData={() => setReady(true)}
+          onWaiting={(e) => setWaiting(!e.currentTarget.paused)}
+          onPlaying={() => {
+            setReady(true)
+            setWaiting(false)
+            change(true)
+          }}
+          onPause={() => {
+            setWaiting(false)
+            change(false)
+          }}
           onTimeUpdate={
             expand
               ? undefined
@@ -61,9 +93,20 @@ export function Film({ move, expand }: { move: Move; expand?: () => void }) {
                   if (v?.duration) seek(Math.round((1000 * v.currentTime) / v.duration))
                 }
           }
-          onError={() => failed(true)}
+          onError={() => {
+            setWaiting(false)
+            change(false)
+            failed(true)
+          }}
         />
-        {error && <span className="clip-error">Video unavailable · Use the steps below</span>}
+        {(!ready || error) && (
+          <MediaImage className="film-poster" src={poster} alt="" fetchPriority="high" />
+        )}
+        {(error || waiting) && (
+          <span role="status" className="clip-error">
+            {error ? 'Video unavailable' : 'Loading demo'}
+          </span>
+        )}
         {expand && (
           <button onClick={expand} aria-label={'Practice ' + title}>
             <span>
@@ -73,13 +116,18 @@ export function Film({ move, expand }: { move: Move; expand?: () => void }) {
           </button>
         )}
         <button
-          disabled={error}
           className="film-toggle"
-          onClick={() => (playing ? video.current?.pause() : play())}
+          onClick={() => (playing || waiting ? video.current?.pause() : play())}
           aria-label={toggleLabel}
         >
-          {playing ? <Pause size={17} /> : <Play size={17} />}
-          {expand && toggleLabel}
+          {error ? (
+            <RotateCcw size={17} />
+          ) : playing || waiting ? (
+            <Pause size={17} />
+          ) : (
+            <Play size={17} />
+          )}
+          {(expand || error) && toggleLabel}
         </button>
       </div>
       {!expand && !error && (
@@ -170,7 +218,7 @@ export function Guide({
         {!footer &&
           (children || (
             <button className="option drill" onClick={() => view(easier)}>
-              <img src={'/demos/' + easier + '.webp'} alt="" />
+              <MediaImage thumbnail src={'/demos/' + easier + '.webp'} alt="" />
               <span>
                 Try {moves[easier][0]}
                 <small>Watch an alternative</small>
@@ -193,7 +241,7 @@ export function LearnButton() {
   const { open } = useApp()
   return (
     <button className="learn-link panel" onClick={() => open({ kind: 'learn' })}>
-      <img src="/demos/squat.webp" alt="" />
+      <MediaImage thumbnail src="/demos/squat.webp" alt="" />
       <span>
         <b>Exercise guide</b>
         <small>Watch and practice all {Object.keys(moves).length} moves</small>
@@ -232,7 +280,7 @@ export function MovementLibrary() {
             <div className="drill-grid">
               {g.items.map((m) => (
                 <button key={m} onClick={() => choose(m)}>
-                  <img src={'/demos/' + m + '.webp'} loading="lazy" alt="" />
+                  <MediaImage thumbnail src={'/demos/' + m + '.webp'} loading="lazy" alt="" />
                   <span>
                     {moves[m][0]} <ArrowRight size={14} />
                   </span>

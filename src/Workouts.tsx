@@ -1,3 +1,4 @@
+import { MediaImage } from './MediaImage'
 import { useState } from 'react'
 import {
   Bookmark,
@@ -160,7 +161,7 @@ export function Workouts() {
             return (
               <article key={id} className={'workout panel theme-' + workouts[id].type}>
                 <button className="cover" onClick={() => open({ kind: 'workout', id })}>
-                  <img src={banner(id)} alt="" data-cover={id} />
+                  <MediaImage src={banner(id)} loading="lazy" alt="" data-cover={id} />
                   <span className="display">
                     {workouts[id].name} <em>{workouts[id].title}</em>
                   </span>
@@ -194,7 +195,7 @@ export function Details({ id }: { id: Workout }) {
     <SheetFrame title="Workout details">
       <div className="form-body">
         <div className={'detail-cover theme-' + workouts[id].type}>
-          <img src={banner(id)} alt="" data-cover={id} />
+          <MediaImage src={banner(id)} alt="" data-cover={id} />
           <div className="display">
             {workouts[id].name} <em>{workouts[id].title}</em>
           </div>
@@ -221,7 +222,7 @@ export function Details({ id }: { id: Workout }) {
         <div className="list">
           {list.map((move, i) => (
             <button className="option drill" key={i} onClick={() => setWatch(move)}>
-              <img src={'/demos/' + move + '.webp'} alt="" />
+              <MediaImage thumbnail src={'/demos/' + move + '.webp'} alt="" />
               <span>
                 {moves[move][0]}
                 <small>

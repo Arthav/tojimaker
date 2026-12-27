@@ -1,11 +1,19 @@
 import { useState } from 'react'
 import { Check, ChevronRight, Scale, SlidersHorizontal } from 'lucide-react'
-import { buildKeys, builds, type Build } from './catalog'
+import {
+  buildKeys,
+  builds,
+  priorities,
+  rotations,
+  workoutName,
+  type Build,
+  type Priority,
+} from './catalog'
 import { Insignia, PlayerArt } from './Awakening'
 import { weekNames } from './dates'
-import { lengths, levels, programLengths, suggestedMinutes, units, type Unit } from './model'
+import { lengths, programLengths, suggestedMinutes, units, type Unit } from './model'
 import type { usePlanDraft } from './Profile'
-import { questions, quickQuestions, type Question, type SetupStep } from './setupDraft'
+import { guidedQuestions, questions, quickQuestions, type Question, type SetupStep } from './setupDraft'
 import { Choices } from './ui'
 
 export function BuildChoices({
@@ -95,14 +103,17 @@ export function WeightField({
   )
 }
 export const ability = {
-  Beginner: 'Short walks or a few supported squats feel manageable.',
-  Intermediate: 'You can comfortably do a set of squats and knee push-ups.',
-  Advanced: 'You regularly train with lunges, full push-ups and planks.',
+  Beginner: 'I’m new or starting with short walks.',
+  Intermediate: 'I can do squats and knee push-ups.',
+  Advanced: 'I train with full push-ups and lunges.',
 }
 
 export const headings = {
   build: ['Choose your', 'build'],
   ability: ['Find your', 'starting point'],
+  focus: ['What’s your', 'focus?'],
+  gear: ['How will', 'you train?'],
+  schedule: ['Plan your', 'week'],
   equipment: ['What equipment', 'will you use?'],
   movement: ['Any movement', 'limits?'],
   upper: ['Choose your', 'push-up limit'],
@@ -115,15 +126,29 @@ export const headings = {
   review: ['Your plan is', 'ready'],
 } satisfies Record<SetupStep, [string, string]>
 
-export function SetupProgress({ step, quick = false }: { step: SetupStep; quick?: boolean }) {
-  const order: readonly Question[] = quick ? quickQuestions : questions
+export function SetupProgress({
+  step,
+  quick = false,
+  guided = false,
+}: {
+  step: SetupStep
+  quick?: boolean
+  guided?: boolean
+}) {
+  const order: readonly Question[] = guided ? guidedQuestions : quick ? quickQuestions : questions
   const current =
     step === 'upper' || step === 'lower'
       ? 'movement'
       : step === 'weight' || step === 'goal'
         ? 'weeks'
         : step
-  const count = current === 'review' ? order.length : order.indexOf(current) + 1
+  const group =
+    guided && (current === 'movement' || current === 'equipment')
+      ? 'gear'
+      : guided && (current === 'minutes' || current === 'days' || current === 'weeks')
+        ? 'schedule'
+        : current
+  const count = group === 'review' ? order.length : order.indexOf(group) + 1
   const labels: Partial<Record<SetupStep, string>> = {
     upper: 'Limits 1 of 2',
     lower: 'Limits 2 of 2',
@@ -186,8 +211,112 @@ function Options<T extends string | number>({
   )
 }
 
-// Only mount the current question. Both the full page and the shorter setup
-// sheet keep their answers in the parent draft when users go back.
+type Draft = ReturnType<typeof usePlanDraft>
+
+function DayPicker({ draft }: { draft: Draft }) {
+  const { p, edit } = draft
+  return (
+    <>
+      <div className="week-picker" role="group" aria-label="Training days">
+        {weekNames.map((day, i) => (
+          <button
+            type="button"
+            key={day}
+            aria-pressed={p.days.includes(i)}
+            onClick={() =>
+              edit({
+                days: p.days.includes(i) ? p.days.filter((d) => d !== i) : [...p.days, i].sort(),
+              })
+            }
+          >
+            {day}
+          </button>
+        ))}
+      </div>
+      {p.days.length === 0 || p.days.length > 6 ? (
+        <p className="error" role="alert">
+          Choose 1–6 days and leave time for rest.
+        </p>
+      ) : (
+        <p aria-live="polite">
+          {p.days.length} training {p.days.length === 1 ? 'day' : 'days'} · {p.days.length * p.minutes}{' '}
+          min per week
+        </p>
+      )}
+    </>
+  )
+}
+const focusKeys = Object.keys(priorities) as Priority[]
+
+export function PlanFocus({ draft }: { draft: Draft }) {
+  const { p, edit } = draft
+  const first = p.priority ?? rotations[p.build][0]
+  return (
+    <>
+      <div className="setup-options focus-options" role="group" aria-label="Training focus">
+        {([undefined, ...focusKeys] as const).map((key) => (
+          <button
+            key={key ?? 'mix'}
+            type="button"
+            aria-pressed={p.priority === key}
+            onClick={() => edit({ priority: key })}
+          >
+            <span className="pick-ring" />
+            {key ? priorities[key] : 'Keep it varied'}
+          </button>
+        ))}
+      </div>
+      <p className="focus-note" aria-live="polite">
+        <strong>{workoutName(first)}</strong>
+        {p.priority ? ' every third session' : ' leads your rotation'}
+      </p>
+      <label className="field name-field">
+        Player name <small>Optional</small>
+        <input
+          aria-label="Player name"
+          maxLength={18}
+          autoComplete="nickname"
+          type="text"
+          value={p.playerName ?? ''}
+          onChange={(e) => edit({ playerName: e.target.value || undefined })}
+        />
+      </label>
+    </>
+  )
+}
+
+function MovementPreferences({ draft, next }: { draft: Draft; next: (target: Question) => void }) {
+  const { p, edit } = draft
+  return (
+    <>
+      <div className="setup-options" role="group" aria-label="Movement preferences">
+        <label className="switch">
+          <input
+            type="checkbox"
+            checked={p.standing}
+            onChange={(e) => edit({ standing: e.target.checked })}
+          />
+          Standing exercises only
+        </label>
+        <label className="switch">
+          <input
+            type="checkbox"
+            checked={p.gentle}
+            onChange={(e) => edit({ gentle: e.target.checked })}
+          />
+          Avoid squats and lunges
+        </label>
+      </div>
+      <button type="button" className="link setup-extra" onClick={() => next('upper')}>
+        <SlidersHorizontal size={17} />
+        Adjust individual movements
+        <ChevronRight size={17} />
+      </button>
+    </>
+  )
+}
+
+// Both the full page and the shorter setup sheet keep answers in the parent draft.
 export function SetupQuestion({
   step,
   draft,
@@ -207,10 +336,19 @@ export function SetupQuestion({
       return (
         <Options
           label="Current ability"
-          items={levels}
-          value={p.level}
-          change={(level) => edit({ level, minutes: timeChosen ? p.minutes : suggestedMinutes[level] })}
-          description={(level) => ability[level]}
+          items={['Beginner', 'Returning', 'Intermediate', 'Advanced'] as const}
+          value={p.returning ? 'Returning' : p.level}
+          change={(choice) => {
+            const level = choice === 'Returning' ? 'Beginner' : choice
+            edit({
+              level,
+              returning: choice === 'Returning' ? true : undefined,
+              minutes: timeChosen ? p.minutes : suggestedMinutes[level],
+            })
+          }}
+          description={(choice) =>
+            choice === 'Returning' ? 'Back after a break. Shorter intervals.' : ability[choice]
+          }
         />
       )
     case 'equipment':
@@ -226,29 +364,28 @@ export function SetupQuestion({
         </>
       )
     case 'movement':
+      return <MovementPreferences draft={draft} next={next} />
+    case 'focus':
+      return <PlanFocus draft={draft} />
+    case 'gear':
       return (
         <>
-          <div className="setup-options" role="group" aria-label="Movement preferences">
-            <label className="switch">
-              <input
-                type="checkbox"
-                checked={p.standing}
-                onChange={(e) => edit({ standing: e.target.checked })}
-              />
-              Standing exercises only
-            </label>
-            <label className="switch">
-              <input
-                type="checkbox"
-                checked={p.gentle}
-                onChange={(e) => edit({ gentle: e.target.checked })}
-              />
-              Avoid squats and lunges
-            </label>
+          <div className="setting">
+            <b>Equipment</b>
+            <Choices
+              label="Equipment"
+              items={['Bodyweight', 'Dumbbells']}
+              value={p.dumbbells ? 'Dumbbells' : 'Bodyweight'}
+              change={(item) => edit({ dumbbells: item === 'Dumbbells' })}
+            />
+            <p>
+              {p.dumbbells ? 'Use light weights you can control.' : 'Some moves use a chair or wall.'}
+            </p>
           </div>
-          <button type="button" className="link setup-extra" onClick={() => next('upper')}>
-            <SlidersHorizontal size={17} /> Adjust individual movements <ChevronRight size={17} />
-          </button>
+          <div className="setting">
+            <b>Any movement limits?</b>
+            <MovementPreferences draft={draft} next={next} />
+          </div>
         </>
       )
     case 'upper':
@@ -280,36 +417,50 @@ export function SetupQuestion({
           }}
         />
       )
-    case 'days':
+    case 'schedule':
       return (
         <>
-          <div className="week-picker" role="group" aria-label="Training days">
-            {weekNames.map((day, i) => (
-              <button
-                type="button"
-                key={day}
-                aria-pressed={p.days.includes(i)}
-                onClick={() =>
-                  edit({
-                    days: p.days.includes(i) ? p.days.filter((d) => d !== i) : [...p.days, i].sort(),
-                  })
-                }
-              >
-                {day}
-              </button>
-            ))}
+          <div className="setting">
+            <b>Minutes per workout</b>
+            <Choices
+              label="Session length"
+              items={lengths}
+              value={p.minutes}
+              name={(m) => m + ' min'}
+              change={(minutes) => {
+                chooseTime(true)
+                edit({ minutes })
+              }}
+            />
           </div>
-          {p.days.length === 0 || p.days.length > 6 ? (
-            <p className="error" role="alert">
-              Choose 1–6 days and leave time for rest.
-            </p>
-          ) : (
-            <p aria-live="polite">
-              {p.days.length} training {p.days.length === 1 ? 'day' : 'days'} per week
-            </p>
-          )}
+          <div className="setting">
+            <b>Training days</b>
+            <DayPicker draft={draft} />
+          </div>
+          <div className="plan-options">
+            <button
+              type="button"
+              className="link setup-extra"
+              disabled={!p.days.length || p.days.length === 7}
+              onClick={() => next('weeks')}
+            >
+              <SlidersHorizontal size={16} />
+              {p.weeks ?? 4}-week program
+            </button>
+            <button
+              type="button"
+              className="link setup-extra"
+              disabled={!p.days.length || p.days.length === 7}
+              onClick={() => next('weight')}
+            >
+              <Scale size={16} />
+              Track weight
+            </button>
+          </div>
         </>
       )
+    case 'days':
+      return <DayPicker draft={draft} />
     case 'weeks':
       return (
         <>

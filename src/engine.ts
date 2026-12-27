@@ -21,7 +21,13 @@ export function scheduled(p: Profile, day: string): Workout {
     if (p.days.includes((weekday(p.anchor) + i) % 7)) index++
   }
   const list = rotations[p.build]
-  return list[((index % list.length) + list.length) % list.length]
+  const cycle = (i: number, length: number) => ((i % length) + length) % length
+  if (!p.priority) return list[cycle(index, list.length)]
+  // Lead each group of three training days with the chosen focus. The other
+  // two sessions follow the build, without repeating the same focused workout.
+  if (index % 3 === 0) return p.priority
+  const others = list.filter((id) => id !== p.priority)
+  return others[cycle(index - 1 - Math.floor(index / 3), others.length)]
 }
 
 // A one-day rest choice leaves the user's recurring schedule intact.

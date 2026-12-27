@@ -1,3 +1,4 @@
+import { MediaImage } from './MediaImage'
 import type { CSSProperties } from 'react'
 import type { Build } from './catalog'
 import { arenaPortrait, type Rank } from './experience'
@@ -56,7 +57,7 @@ export function PlayerArt({
   return (
     <span className="player-art" data-tier={outfit} aria-hidden="true">
       <span className="player-print" key={src} style={{ '--eyes': y / 583 } as CSSProperties}>
-        <img className={hero ? 'hero-art' : undefined} src={src} alt="" fetchPriority="high" />
+        <MediaImage className={hero ? 'hero-art' : undefined} src={src} alt="" fetchPriority="high" />
         {outfit === 'E' && (
           <svg viewBox="0 0 583 887" className="eye-light">
             <path transform={`translate(${x} ${y})`} d="M-138 0 -6 -3 0 -15 5 -3 134 0 5 3 0 15 -5 3Z" />

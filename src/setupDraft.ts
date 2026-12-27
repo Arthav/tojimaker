@@ -5,8 +5,9 @@ import { setupChoices, type Profile } from './model'
 // Optional follow-ups share a progress marker with their parent question.
 export const quickQuestions = ['ability', 'equipment', 'movement', 'minutes'] as const
 export const questions = ['build', ...quickQuestions, 'days', 'weeks'] as const
+export const guidedQuestions = ['build', 'ability', 'focus', 'gear', 'schedule'] as const
 const followUps = ['upper', 'lower', 'weight', 'goal'] as const
-const steps = z.enum([...questions, ...followUps, 'review'])
+const steps = z.enum([...questions, 'focus', 'gear', 'schedule', ...followUps, 'review'])
 export type SetupStep = z.infer<typeof steps>
 export type Question = Exclude<SetupStep, 'review'>
 
@@ -15,7 +16,15 @@ export function nextStep(step: SetupStep): SetupStep {
   if (step === 'lower') return 'minutes'
   if (step === 'weight') return 'goal'
   if (step === 'goal' || step === 'review') return 'review'
-  return questions[questions.indexOf(step) + 1] ?? 'review'
+  const current = (questions as readonly string[]).indexOf(step)
+  return current < 0 ? 'review' : (questions[current + 1] ?? 'review')
+}
+
+// The guided flow groups related choices. The quick editor still has individual pages.
+export function nextGuidedStep(step: SetupStep): SetupStep {
+  if (step === 'lower') return 'schedule'
+  const current = (guidedQuestions as readonly string[]).indexOf(step)
+  return current < 0 ? nextStep(step) : (guidedQuestions[current + 1] ?? 'review')
 }
 
 // Older tabs stored only the index of a whole page. New entries keep the
@@ -102,7 +111,7 @@ export function useSetupSteps(
     }
   }, [id, guided, selected, timeChosen, profile])
 
-  function next(to = nextStep(question)) {
+  function next(to = nextGuidedStep(question)) {
     const target = { step: step + 1, question: to }
     history.pushState({ setupId: id, ...target }, '')
     setPosition(target)

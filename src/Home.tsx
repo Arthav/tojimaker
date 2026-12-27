@@ -102,7 +102,13 @@ function Hero({ items }: { items: Workout[] }) {
       <div className="hero-info" aria-live="polite">
         <div className="eyebrow">
           {completed && !index && !active && !hold ? <Check size={17} /> : <Insignia build={build} />}
-          {label}
+          {profile.playerName && offer ? (
+            <span className="quest-player">
+              <bdi>{profile.playerName}</bdi>’s quest
+            </span>
+          ) : (
+            label
+          )}
           {offer && <b className="quest-reward">Earn +{nextSessionXP(xp.days)} XP</b>}
         </div>
         <h1 className={'display hero-title' + (routine.name.length > 9 ? ' long' : '')}>

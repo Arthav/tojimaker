@@ -1,3 +1,4 @@
+import { MediaImage } from './MediaImage'
 import { useState, type CSSProperties } from 'react'
 import { ChevronsRight, ChevronRight, RotateCcw, Sparkles, TrendingUp } from 'lucide-react'
 import { PlayerArt } from './Awakening'
@@ -61,7 +62,7 @@ export function Victory({ gain, earned }: { gain?: Gain; earned: number }) {
             tier={rankUp ? status.rank.letter : undefined}
           />
           {previous && (
-            <img
+            <MediaImage
               className="previous-outfit"
               src={arenaPortrait(profile.build, profile.style, previous.letter)}
               alt=""

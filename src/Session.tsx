@@ -1,5 +1,7 @@
+import { MediaImage } from './MediaImage'
 import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import {
+  ChevronDown,
   ChevronRight,
   CircleStop,
   Pause,
@@ -12,7 +14,7 @@ import {
 import { moves, workoutName, type Move, type Workout } from './catalog'
 import { clock, localDay, pretty } from './dates'
 import { advance, begin, makePlan, minutes, sequence, upcoming } from './engine'
-import { equipment, type Active } from './model'
+import { equipment, lengths, movementLimits, type Active } from './model'
 import { Choices, SheetFrame, useApp } from './ui'
 import { coaching, substitutions } from './coaching'
 import { Feedback } from './Feedback'
@@ -53,20 +55,25 @@ export function Ready({ id, restDay }: { id: Workout; restDay?: boolean }) {
   const { data, today, open, start, update, toast } = useApp()
   const [pace, setPace] = useState<'Planned' | 'Lighter' | 'Rest'>('Planned')
   const lighter = pace === 'Lighter'
+  const [duration, setDuration] = useState(data.profile.minutes)
+  const [noWeights, setNoWeights] = useState(false)
+  const available = lengths.filter((m) => m <= data.profile.minutes)
+  const short = Math.min(duration, data.profile.minutes) as typeof duration
+  const forToday = {
+    ...data.profile,
+    minutes: short,
+    dumbbells: data.profile.dumbbells && !noWeights,
+  }
+  const adapted =
+    id !== 'flow' && (short < data.profile.minutes || forToday.dumbbells !== data.profile.dumbbells)
   const [guide, setGuide] = useState<Move>()
   const [safety, showSafety] = useState(false)
   const [settings, change] = useState(silent)
   const plan = makePlan(
     id,
-    lighter ? { ...data.profile, level: 'Beginner', dumbbells: false } : data.profile,
+    lighter ? { ...forToday, level: 'Beginner', dumbbells: false } : forToday,
     lighter ? Math.min(-1, data.adjustment) : data.adjustment,
   )
-  const limits = [
-    data.profile.standing && 'Standing only',
-    data.profile.gentle && 'No squats or lunges',
-    data.profile.upper < 2 && ['Wall push-ups', 'Knee push-ups'][data.profile.upper],
-    !data.profile.gentle && data.profile.lower < 2 && ['Chair stands', 'Squats'][data.profile.lower],
-  ].filter(Boolean)
   if (safety) return <Safety back={() => showSafety(false)} />
   const next = upcoming(data, today)
   if (guide) return <Guide move={guide} back={() => setGuide(undefined)} />
@@ -83,7 +90,7 @@ export function Ready({ id, restDay }: { id: Workout; restDay?: boolean }) {
   const launch = () => {
     const restDays = { ...data.restDays }
     delete restDays[today]
-    update({ active: { ...begin(plan), prepare: 5, lighter }, restDays })
+    update({ active: { ...begin(plan), prepare: 5, lighter: lighter || adapted }, restDays })
     open({ kind: 'session', settings, launch: true })
   }
   const takeRest = () => {
@@ -108,7 +115,7 @@ export function Ready({ id, restDay }: { id: Workout; restDay?: boolean }) {
           <h3 className="display">{workoutName(id)}</h3>
           <b>{equipment(plan.exercises)}</b>
           <div className="plan-line">
-            <p>{limits.length ? limits.join(' · ') : 'No movement limits'}</p>
+            <p>{movementLimits(data.profile) || 'No movement limits'}</p>
             <button className="link" onClick={() => open({ kind: 'profile', start: id })}>
               Edit plan
             </button>
@@ -134,6 +141,37 @@ export function Ready({ id, restDay }: { id: Workout; restDay?: boolean }) {
               <p>Beginner moves without weights. This won’t raise your next workout’s pace.</p>
             )}
             {pace === 'Rest' && <p>Take today off. Your next training day is {pretty(next.date)}.</p>}
+            {pace !== 'Rest' && (available.length > 1 || (data.profile.dumbbells && !lighter)) && (
+              <details className="limits today-only">
+                <summary>
+                  Adjust today only <ChevronDown size={16} />
+                </summary>
+                <div className="stack">
+                  {available.length > 1 && (
+                    <Choices
+                      label="Time available today"
+                      items={available}
+                      value={short}
+                      name={(n) => n + ' min'}
+                      change={setDuration}
+                    />
+                  )}
+                  {data.profile.dumbbells && !lighter && (
+                    <label className="switch">
+                      <input
+                        type="checkbox"
+                        checked={noWeights}
+                        onChange={(e) => setNoWeights(e.target.checked)}
+                      />
+                      No dumbbells today
+                    </label>
+                  )}
+                  {adapted && (
+                    <p>Your usual plan stays the same. This session won’t increase your pace.</p>
+                  )}
+                </div>
+              </details>
+            )}
           </div>
         )}
         {pace !== 'Rest' && (
@@ -144,7 +182,7 @@ export function Ready({ id, restDay }: { id: Workout; restDay?: boolean }) {
               <div className="practice-list">
                 {(['march', 'prep', 'warm', ...plan.exercises, 'cool'] as Move[]).map((key, i) => (
                   <button key={i} onClick={() => setGuide(key)}>
-                    <img src={'/demos/' + key + '.webp'} alt="" />
+                    <MediaImage thumbnail src={'/demos/' + key + '.webp'} alt="" />
                     <span>{moves[key][0]}</span>
                     <small>{i < 3 ? 'Warm-up' : i === 8 ? 'Cool down' : 'Main ' + (i - 2)}</small>
                     <Play size={14} />
@@ -295,7 +333,7 @@ export function Session({
           .slice(0, 3)
           .map((m) => (
             <button key={m} className="option drill" onClick={() => swap(m)}>
-              <img src={'/demos/' + m + '.webp'} alt="" />
+              <MediaImage thumbnail src={'/demos/' + m + '.webp'} alt="" />
               <span>
                 {moves[m][0]}
                 <small>{equipment([m])}</small>

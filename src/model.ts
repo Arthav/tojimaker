@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { moves, workouts, builds, type Move } from './catalog'
+import { moves, workouts, builds, priorities, type Move } from './catalog'
 import { localDay, weekday } from './dates'
 
 export const storageKey = 'tojimaker.v1'
@@ -26,6 +26,9 @@ const weight = z.number().min(1).max(1000)
 const profile = z.object({
   configured: z.boolean(),
   build: enumKeys(builds),
+  playerName: z.string().max(18).optional(),
+  priority: enumKeys(priorities).optional(),
+  returning: z.literal(true).optional(),
   style: z.union([z.literal(0), z.literal(1)]),
   level: z.enum(levels),
   minutes: z.literal(lengths),
@@ -50,6 +53,9 @@ const profile = z.object({
 export const setupChoices = profile
   .pick({
     build: true,
+    playerName: true,
+    priority: true,
+    returning: true,
     style: true,
     level: true,
     minutes: true,
@@ -223,6 +229,15 @@ export function latestWeight(weights: Data['weights'], day: string) {
 }
 export const weighted = (move: Move) => ['press', 'goblet', 'deadlift', 'row', 'curl'].includes(move)
 export const isHold = (move: Move) => ['brace', 'plank', 'kneel', 'hang'].includes(move)
+export const movementLimits = (p: Profile) =>
+  [
+    p.standing && 'Standing only',
+    p.gentle && 'No squats or lunges',
+    !p.standing && p.upper < 2 && ['Wall push-ups', 'Knee push-ups'][p.upper],
+    !p.gentle && p.lower < 2 && ['Chair stands', 'Squats'][p.lower],
+  ]
+    .filter(Boolean)
+    .join(' · ')
 export const equipment = (list: Move[]) =>
   [
     list.some(weighted) ? 'Light dumbbells' : 'Bodyweight',

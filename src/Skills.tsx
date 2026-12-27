@@ -1,3 +1,4 @@
+import { MediaImage } from './MediaImage'
 import { useState, type CSSProperties, type FormEvent } from 'react'
 import { Check, ChevronRight, CirclePlay, LockKeyhole, Sparkles, Trophy, Undo2 } from 'lucide-react'
 import { builds, moves } from './catalog'
@@ -55,7 +56,7 @@ function Portrait({ tier }: { tier: Rank['letter'] }) {
   } = useApp()
   return (
     <span key={tier} className="portrait-art" data-tier={tier}>
-      <img src={arenaPortrait(profile.build, profile.style, tier)} alt="" />
+      <MediaImage src={arenaPortrait(profile.build, profile.style, tier)} alt="" />
       {tier === 'S' && (
         <svg aria-hidden="true" className="eclipse-lights" viewBox="0 0 502 502">
           {eclipseLights[profile.build][profile.style].map(([x, y], i) => (
@@ -118,7 +119,10 @@ export function Evolution({ fromLevel, showUnlock }: { fromLevel?: boolean; show
               aria-pressed={r.letter === tier.letter}
               onClick={() => select(r)}
             >
-              <img src={character(data.profile.build, data.profile.style, r.letter, true)} alt="" />
+              <MediaImage
+                src={character(data.profile.build, data.profile.style, r.letter, true)}
+                alt=""
+              />
               <span>
                 {r.letter}{' '}
                 {r.at > xp.level ? (
@@ -230,7 +234,7 @@ export function Skills() {
                       onClick={() => open({ kind: 'skill', move })}
                     >
                       <span className="node-ring">
-                        <img src={'/skills/' + move + '.webp'} alt="" />
+                        <MediaImage src={'/skills/' + move + '.webp'} alt="" />
                         <span>
                           {done ? (
                             <Check size={13} />

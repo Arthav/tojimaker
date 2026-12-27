@@ -1,3 +1,4 @@
+import { MediaImage } from './MediaImage'
 import { type CSSProperties } from 'react'
 import { Check, ChevronRight, Dumbbell, Footprints, LockKeyhole, Trophy } from 'lucide-react'
 import { workoutName } from './catalog'
@@ -148,7 +149,10 @@ export function LevelSheet() {
             className="evolution-link"
             onClick={() => open({ kind: 'evolution', fromLevel: true })}
           >
-            <img src={character(data.profile.build, data.profile.style, look.letter, true)} alt="" />
+            <MediaImage
+              src={character(data.profile.build, data.profile.style, look.letter, true)}
+              alt=""
+            />
             <span className="grow">
               Character evolution<small>{outfits[look.letter]} · Equipped</small>
             </span>
