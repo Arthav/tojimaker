@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { Check, ChevronRight, Scale, SlidersHorizontal } from 'lucide-react'
 import { buildKeys, builds, type Build } from './catalog'
-import { character } from './experience'
+import { Insignia, PlayerArt } from './Awakening'
 import { weekNames } from './dates'
 import { lengths, levels, programLengths, suggestedMinutes, units, type Unit } from './model'
 import type { usePlanDraft } from './Profile'
 import { questions, quickQuestions, type Question, type SetupStep } from './setupDraft'
-import { Choices, useApp } from './ui'
+import { Choices } from './ui'
 
 export function BuildChoices({
   selected,
@@ -17,7 +17,6 @@ export function BuildChoices({
   style: number
   onPick: (build: Build) => void
 }) {
-  const { look } = useApp()
   return (
     <div className="setup-builds" role="group" aria-label="Target build">
       {buildKeys.map((b) => (
@@ -28,9 +27,16 @@ export function BuildChoices({
           aria-pressed={b === selected}
           onClick={() => onPick(b)}
         >
-          <img src={character(b, style, look.letter)} alt="" fetchPriority="high" />
-          <span className="build-check">{b === selected && <Check size={19} strokeWidth={3} />}</span>
+          <PlayerArt build={b} style={style} />
+          {b === selected && (
+            <span className="build-check">
+              <Check size={19} strokeWidth={3} />
+            </span>
+          )}
           <span className="build-label">
+            <span className="build-emblem" aria-hidden="true">
+              <Insignia build={b} />
+            </span>
             <span className="display">{builds[b].name}</span>
             <span>{builds[b].focus}</span>
           </span>
@@ -138,7 +144,11 @@ export function SetupProgress({ step, quick = false }: { step: SetupStep; quick?
     >
       <div className="setup-track">
         {order.map((item, i) => (
-          <span className={i < count ? 'filled' : ''} key={item} />
+          <span
+            className={i < count ? 'filled' : ''}
+            key={item}
+            aria-current={i === count - 1 ? 'step' : undefined}
+          />
         ))}
       </div>
       <span>{label}</span>

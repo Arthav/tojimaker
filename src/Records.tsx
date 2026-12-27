@@ -140,7 +140,7 @@ function Chart({ series: s }: { series: Series }) {
             ))}
             <polyline
               points={xy.map((p) => p.join(',')).join(' ')}
-              stroke="#ff7868"
+              stroke="var(--ice)"
               strokeWidth="3"
               fill="none"
               strokeLinejoin="round"
@@ -151,7 +151,7 @@ function Chart({ series: s }: { series: Series }) {
                 cx={x}
                 cy={y}
                 r={points[i] === best ? 5 : 3.5}
-                fill={points[i] === best ? '#ffcf76' : '#ff7868'}
+                fill={points[i] === best ? '#ffcf76' : 'var(--ice)'}
               />
             ))}
           </svg>

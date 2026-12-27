@@ -13,7 +13,9 @@ import {
   SlidersHorizontal,
   UserRoundPen,
 } from 'lucide-react'
-import { banner, builds, workoutName, workouts, type Build, type Workout } from './catalog'
+import { builds, workoutName, workouts, type Build, type Workout } from './catalog'
+import { Arena, Insignia, PlayerArt } from './Awakening'
+import { nextSessionXP } from './experience'
 import { BuildChoices } from './SetupQuestion'
 import { feedback } from './sound'
 import { formatWeight, latestWeight } from './model'
@@ -51,6 +53,7 @@ function Personalize() {
 function Hero({ items }: { items: Workout[] }) {
   const {
     data: { profile, adjustment, active, hold, history },
+    xp,
     open,
     today,
     start,
@@ -60,6 +63,9 @@ function Hero({ items }: { items: Workout[] }) {
   const completed = history.find((log) => log.day === today && log.complete)
   const id = active?.plan.id ?? items[index]
   const routine = workouts[id]
+  // Your scheduled quest follows your character, even when the plan alternates training styles.
+  const build = index && !active && !hold ? routine.type : profile.build
+  const offer = !hold && !active && !completed && !xp.completed && id !== 'flow' && !index
   const plan = active?.plan ?? (!index && completed ? completed.plan : makePlan(id, profile, adjustment))
   const next = (delta: number) => {
     feedback('select')
@@ -77,10 +83,11 @@ function Hero({ items }: { items: Workout[] }) {
             ? 'Workout complete'
             : id === 'flow'
               ? 'Recovery day'
-              : 'Today’s workout'
+              : 'Daily quest'
   return (
     <section
-      className={'hero theme-' + routine.type}
+      className="hero"
+      data-build={build}
       aria-label="Daily workout"
       onTouchStart={(e) => {
         x.current = e.touches[0].clientX
@@ -90,11 +97,13 @@ function Hero({ items }: { items: Workout[] }) {
         if (Math.abs(distance) > 60 && !active && !hold) next(Math.sign(distance))
       }}
     >
-      <img className="hero-art" data-cover={id} key={id} src={banner(id)} alt="" fetchPriority="high" />
+      <Arena />
+      <PlayerArt build={build} style={profile.style} hero />
       <div className="hero-info" aria-live="polite">
         <div className="eyebrow">
-          {completed && !index && !active && !hold ? <Check size={17} /> : <span />}
+          {completed && !index && !active && !hold ? <Check size={17} /> : <Insignia build={build} />}
           {label}
+          {offer && <b className="quest-reward">Earn +{nextSessionXP(xp.days)} XP</b>}
         </div>
         <h1 className={'display hero-title' + (routine.name.length > 9 ? ' long' : '')}>
           {routine.name} <em>{routine.title}</em>
@@ -314,7 +323,7 @@ function CheckIn() {
 
 function Plan() {
   const { data, today, open } = useApp()
-  const { week, weeks, done, total, finished } = program(data, today)
+  const { week, weeks, done, total, title, finished } = program(data, today)
   return (
     <section>
       <div className="home-heading">
@@ -325,14 +334,15 @@ function Plan() {
         <button className="phase" onClick={() => open({ kind: 'program' })}>
           <span className="phase-info">
             <b>{finished ? 'Program complete' : 'Week ' + week + ' of ' + weeks}</b>
+            {!finished && <span>{title}</span>}
             <small>
               {done}/{total} days completed
             </small>
           </span>
           <strong>{finished ? 'Review results' : 'View program'}</strong>
           <ChevronRight size={17} />
+          <progress value={done} max={total} aria-label="Program days completed" />
         </button>
-        <LevelStrip />
       </div>
     </section>
   )
@@ -346,7 +356,10 @@ export default function Home() {
   return (
     <>
       {!data.profile.configured && <Personalize />}
-      <Hero key={items.join('-') + data.profile.build} items={items} />
+      <div className="quest-board">
+        <Hero key={items.join('-') + data.profile.build} items={items} />
+        <LevelStrip />
+      </div>
       <div className="dashboard">
         <CheckIn />
         <Plan />

@@ -24,6 +24,7 @@ import { Details, Workouts } from './Workouts'
 import { ProfileEditor } from './Profile'
 import { Session, Ready } from './Session'
 import { ProgramSheet, WalkEditor, Summary } from './Program'
+import { WalkReward } from './Victory'
 import { MovementLibrary } from './Guide'
 import { LevelSheet } from './Level'
 import { Onboarding, setupMode } from './Onboarding'
@@ -38,6 +39,9 @@ import './coach.css'
 import './journey.css'
 import './level.css'
 import './skills.css'
+import './awakening.css'
+import './chapters.css'
+import './victory.css'
 
 const icons = [House, Dumbbell, Waypoints, Utensils, ChartNoAxesCombined]
 const currentPage = () => pages.find((page) => location.hash === '#' + page.toLowerCase()) ?? 'Home'
@@ -210,7 +214,7 @@ function App() {
               </div>
             </div>
           </header>
-          <main className="wrap" key={page}>
+          <main className="wrap" key={page} data-page={page}>
             {(error || blocked) && (
               <div role="alert" className="notice">
                 Browser storage unavailable or unreadable. Changes are temporary. Export a backup before
@@ -238,7 +242,9 @@ function App() {
           {sheet?.kind === 'workout' && <Details id={sheet.id} />}
           {sheet?.kind === 'level' && <LevelSheet />}
           {sheet?.kind === 'skill' && <SkillSheet key={sheet.move} move={sheet.move} />}
-          {sheet?.kind === 'evolution' && <Evolution fromLevel={sheet.fromLevel} />}
+          {sheet?.kind === 'evolution' && (
+            <Evolution fromLevel={sheet.fromLevel} showUnlock={sheet.showUnlock} />
+          )}
           {sheet?.kind === 'records' && <RecordSheet series={sheet.series} />}
           {sheet?.kind === 'session' && data.active && (
             <Session state={data.active} launch={sheet.launch} settings={sheet.settings} />
@@ -247,7 +253,10 @@ function App() {
           {sheet?.kind === 'learn' && <MovementLibrary />}
           {sheet?.kind === 'program' && <ProgramSheet />}
           {sheet?.kind === 'walk' && <WalkEditor />}
-          {sheet?.kind === 'summary' && data.history.length > 0 && <Summary day={sheet.day} />}
+          {sheet?.kind === 'summary' && data.history.length > 0 && (
+            <Summary day={sheet.day} gain={sheet.gain} />
+          )}
+          {sheet?.kind === 'walkReward' && <WalkReward gain={sheet.gain} />}
           {sheet?.kind === 'weight' && <WeightLog day={sheet.day} />}
           {sheet?.kind === 'meal' && <MealLog day={sheet.day} entry={sheet.entry} />}
           {sheet?.kind === 'water' && <WaterLog day={sheet.day} />}

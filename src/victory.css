@@ -1,0 +1,563 @@
+/* The receipt and controls stay usable throughout the reveal. */
+.sheet:has(.results) {
+  --pad: clamp(16px, 4.4vw, 26px);
+  width: min(520px, 100vw);
+  background: #081325;
+  border-color: #406089;
+  scroll-padding-block: 72px calc(82px + var(--bottom));
+}
+.sheet:has(.xp-reward)::backdrop {
+  background: radial-gradient(ellipse at center, #10245185, #01040de8);
+  backdrop-filter: blur(10px);
+}
+.sheet:has(.results) .sheet-title {
+  padding-block: 10px;
+  background: #081325fa;
+}
+.sheet:has(.results) .sheet-title h2 {
+  font: 750 17px/1.18 var(--title);
+  letter-spacing: 0.035em;
+}
+.sheet:has(.xp-reward) .sheet-title h2:before {
+  content: '';
+  display: inline-block;
+  width: 0.6em;
+  height: 0.6em;
+  margin: 0 0.8em 0.08em 0.16em;
+  transform: rotate(45deg);
+  box-shadow:
+    0 0 0 2px #081325,
+    0 0 0 3px var(--ice),
+    0 0 15px #24b8ffad;
+  background: #c7f6ff;
+}
+.sheet .result-actions {
+  padding-top: 14px;
+  gap: 12px;
+}
+.result-actions .secondary {
+  width: 34%;
+}
+.sheet .result-actions .primary {
+  flex: 1;
+  width: auto;
+  padding-inline: 10px;
+}
+.results {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.sheet .result-details {
+  gap: 16px;
+  justify-content: center;
+  min-width: 0;
+}
+.result-details .stack {
+  gap: 3px;
+}
+.result-details .stack p {
+  font-size: 13px;
+}
+.result-details .stack h3 {
+  font-size: 18px;
+}
+.results .scoreboard {
+  background: none;
+  padding: 0 0 16px;
+  border-bottom: 1px solid var(--edge);
+  border-radius: 0;
+  text-align: left;
+  justify-items: start;
+  gap: 4px;
+}
+.results .scoreboard .display {
+  transform: none;
+  font: 760 clamp(19px, 5.4vw, 25px)/1.15 var(--title);
+  text-transform: none;
+}
+.results .scoreboard span {
+  color: var(--soft);
+  font-size: 13px;
+}
+.results .award {
+  margin-top: 5px;
+  font-size: 14px;
+}
+.xp-reward {
+  --impact: 560ms;
+  --tint: var(--accent);
+  background: linear-gradient(180deg, #050c1c 40%, color-mix(in srgb, var(--tint) 7%, #060e1f));
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  border-bottom: 1px solid var(--edge);
+  padding-bottom: 10px;
+}
+.xp-reward[data-event='rank'] {
+  --tint: #ffcf77;
+}
+.victory-scene {
+  position: relative;
+  container-type: size;
+  height: clamp(243px, 42dvh, 405px);
+  overflow: hidden;
+  isolation: isolate;
+  display: grid;
+  align-items: end;
+  background: #040919;
+}
+.victory-scene:before,
+.victory-scene:after,
+.victory-portrait,
+.victory-wings,
+.shockwave {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.victory-scene:before {
+  content: '';
+  background: url('/art/moon-gate.webp') center / cover;
+  filter: hue-rotate(var(--hue));
+  opacity: 0.65;
+}
+.victory-portrait {
+  width: min(86cqw, 85cqh);
+  margin: auto;
+  mask-image: linear-gradient(90deg, transparent, black 26% 74%, transparent);
+  transform-origin: 50% 35%;
+}
+.victory-portrait .player-art {
+  --crop: 0%;
+}
+.victory-portrait .player-print {
+  width: max(100cqw, 80cqh);
+}
+.victory-portrait [data-tier='E'] .player-print {
+  width: 100cqw;
+}
+.previous-outfit {
+  display: none;
+}
+.victory-wings {
+  bottom: 21%;
+  background: url('/art/victory.webp') center / 100% 100% no-repeat;
+  filter: hue-rotate(var(--hue));
+  mix-blend-mode: screen;
+  mask-image: linear-gradient(0deg, transparent 0%, #000 23%);
+  transform-origin: 50% 95%;
+}
+[data-event='rank'] .victory-wings {
+  filter: hue-rotate(182deg) saturate(1.35);
+}
+.victory-scene:after {
+  content: '';
+  background: linear-gradient(0deg, #060e1f 0%, #060d20eb 11%, #060d2077 27%, transparent 53%);
+}
+.victory-caption {
+  position: relative;
+  z-index: 1;
+  padding-bottom: min(3.5cqh, 14px);
+  text-align: center;
+}
+.victory-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2cqw;
+  font: 800 min(17.6cqw, 19cqh)/1 var(--title);
+  letter-spacing: -0.042em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  filter: drop-shadow(0 3px 1px #06091f)
+    drop-shadow(0 0 13px color-mix(in srgb, var(--tint) 55%, transparent));
+}
+.victory-title span {
+  transform: skewX(-8deg);
+  padding: 0.03em 0.1em;
+  background: linear-gradient(177deg, white 25%, #e6f6ff 46%, var(--tint) 48%, white 103%);
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 0.014em #ffffff8c;
+}
+.victory-title:before,
+.victory-title:after {
+  content: '';
+  width: 7.5cqw;
+  height: 0.26em;
+  background: linear-gradient(90deg, var(--tint), white);
+  clip-path: polygon(0 0, 100% 16%, 100% 49%, 30% 41%, 100% 69%, 100% 100%, 56% 89%);
+}
+.victory-title:after {
+  transform: scaleX(-1);
+}
+.level-change {
+  display: flex;
+  justify-content: center;
+  gap: 0.35em;
+  align-items: center;
+  font: 750 clamp(16px, 5.6cqw, 27px)/1.3 var(--title);
+  text-transform: uppercase;
+}
+.level-change span {
+  color: #bdcbe6;
+  font-size: 0.74em;
+}
+.level-change svg {
+  color: var(--tint);
+  width: 1.1em;
+  height: 1.1em;
+  stroke-width: 3;
+}
+.level-change b {
+  color: #ffda86;
+  font-size: 0.84em;
+  padding-left: 0.8em;
+  margin-left: 0.45em;
+  border-left: 1px solid #7187aa80;
+  white-space: nowrap;
+}
+.xp-reward .replay {
+  position: absolute;
+  top: 12px;
+  right: var(--pad);
+  border: 1px solid #b5d8ff61;
+  background: #030719bf;
+  height: 40px;
+  width: 40px;
+}
+.replay svg {
+  width: 18px;
+}
+.new-outfit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  gap: 10px;
+  background: linear-gradient(90deg, transparent, #97672d40, transparent);
+  font-weight: 800;
+  color: #ffdb8d;
+  font-size: 14px;
+}
+.victory-meter {
+  padding: 10px var(--pad) 8px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 9px;
+  align-items: center;
+  text-align: left;
+  font-size: 13px;
+}
+.victory-meter > span:first-child {
+  color: var(--tint);
+  font: 750 15px/1.25 var(--title);
+  text-transform: uppercase;
+}
+.victory-meter span:nth-child(2) {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  align-items: center;
+}
+.victory-meter .xp-track {
+  grid-column: 1/-1;
+  background: #283752;
+  height: 8px;
+  box-shadow: 0 0 12px #3484df2e;
+}
+.victory-meter .xp-track i {
+  background: linear-gradient(90deg, #5098ff, var(--tint));
+}
+.victory-bonus {
+  color: #ffdb8d;
+  text-align: center;
+}
+[data-event='recap'] .victory-scene,
+[data-event='workout'] .victory-scene {
+  height: clamp(215px, 34dvh, 340px);
+}
+[data-event='recap'] .victory-title,
+[data-event='workout'] .victory-title {
+  --tint: #ffce69;
+}
+@media (min-width: 860px) {
+  .sheet:has(.xp-reward + .result-details) {
+    width: min(960px, 93vw);
+  }
+  .results:has(.xp-reward + .result-details) {
+    grid-template-columns: 1.18fr 1fr;
+  }
+  .results:has(.result-details) .victory-scene {
+    height: clamp(296px, 49dvh, 474px);
+  }
+  .results:has(.result-details) .xp-reward {
+    align-self: start;
+    border-bottom: 0;
+    border-right: 1px solid var(--edge);
+  }
+  .results:has(.xp-reward) .result-details {
+    gap: 26px;
+    padding-inline: clamp(28px, 3vw, 46px);
+  }
+  .sheet:has(.xp-reward + .result-details) .result-actions {
+    justify-content: flex-end;
+    padding-block: 14px;
+  }
+  .sheet:has(.xp-reward + .result-details) .result-actions button {
+    flex: none;
+    width: auto;
+    min-width: 135px;
+    padding-inline: 25px;
+  }
+}
+@media (max-height: 690px) {
+  .sheet:has(.results) .sheet-title {
+    padding-block: 6px;
+  }
+  .sheet .result-actions {
+    padding-top: 9px;
+    gap: 9px;
+  }
+  .sheet .result-details {
+    gap: 12px;
+  }
+  .xp-reward {
+    padding-bottom: 6px;
+  }
+  .victory-meter {
+    padding-block: 6px;
+  }
+}
+@media (max-height: 455px) {
+  .sheet:has(.results) :is(.sheet-foot, .sheet-title) {
+    position: relative;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xp-reward .replay {
+    display: none;
+  }
+}
+@media (forced-colors: active) {
+  .victory-title span {
+    color: CanvasText;
+  }
+}
+
+/* 0–560 ms charge, one impact, then the result stays still. */
+@media (prefers-reduced-motion: no-preference) {
+  .sheet:has(.xp-reward)[open] {
+    animation: none;
+  }
+  .sheet:has(.xp-reward) .sheet-inner {
+    animation: present 0.22s var(--land);
+  }
+  /* Switch on the brightest frame of the pulse, with no overlapping faces. */
+  .previous-outfit {
+    display: block;
+    position: absolute;
+    top: 0;
+    width: 100%;
+    animation: change-outfit 630ms steps(1, end) both;
+  }
+  .xp-reward:is([data-event='rank'], [data-event='level']) {
+    .victory-portrait {
+      animation: ascend 1.48s var(--land) both;
+    }
+    .eye-light {
+      animation: ignite 0.85s var(--land) 0.43s;
+    }
+    .victory-wings {
+      animation: unfold 0.93s var(--land) var(--impact) both;
+    }
+    .victory-title {
+      animation: impact 0.6s var(--land) 0.61s both;
+    }
+    .level-change strong {
+      animation: impact 0.52s var(--land) 0.74s both;
+    }
+    .new-outfit {
+      animation: present 0.42s var(--land) 1.06s both;
+    }
+    .xp-track i {
+      animation: breakthrough 1.4s linear both;
+    }
+  }
+  .level-change b {
+    animation: present 0.32s var(--land) 0.1s both;
+  }
+  .xp-reward[data-event='workout'] {
+    --impact: 100ms;
+    .eye-light {
+      animation: ignite 0.6s var(--land);
+    }
+    .victory-title {
+      animation: impact 0.44s var(--land) both;
+    }
+    .xp-track i {
+      animation: accrue 0.7s var(--land) both;
+    }
+    .shockwave {
+      top: 24%;
+      --tint: #ffce69;
+    }
+    .shockwave:before,
+    .shockwave:after {
+      content: none;
+    }
+  }
+  .shockwave {
+    display: grid;
+    place-items: center;
+  }
+  .shockwave:before,
+  .shockwave:after {
+    content: '';
+    position: absolute;
+    width: 80%;
+    aspect-ratio: 1;
+    border: 3px solid #bfefff;
+    box-shadow:
+      0 0 26px var(--tint),
+      inset 0 0 26px var(--tint);
+    border-radius: 50%;
+    animation: pulse-out 0.66s var(--land) var(--impact) both;
+  }
+  .shockwave:after {
+    border: none;
+    background: radial-gradient(ellipse, #bbecffb0, transparent 70%);
+    animation-duration: 0.42s;
+  }
+  .shockwave i {
+    width: 5px;
+    position: absolute;
+    height: 26px;
+    background: linear-gradient(120deg, white 34%, var(--tint) 50%, transparent);
+    clip-path: polygon(32% 0, 100% 43%, 48% 100%, 0 28%);
+    animation: scatter 0.94s var(--land) calc(var(--impact) + var(--delay)) both;
+  }
+  .shockwave i:nth-child(3n) {
+    height: 9px;
+    width: 3px;
+  }
+  .shockwave i:nth-child(4n) {
+    height: 45px;
+    width: 2px;
+  }
+}
+@keyframes present {
+  from {
+    opacity: 0.15;
+    transform: translateY(9px);
+  }
+}
+@keyframes change-outfit {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes ascend {
+  0% {
+    filter: brightness(0.52);
+    transform: scale(1.13);
+  }
+  37% {
+    filter: brightness(0.88);
+    transform: scale(1.02);
+  }
+  44% {
+    filter: brightness(1.34);
+    transform: scale(1.095);
+  }
+  to {
+    transform: none;
+    filter: brightness(1);
+  }
+}
+@keyframes unfold {
+  from {
+    opacity: 0;
+    transform: scale(0.55, 0.42);
+  }
+  38% {
+    opacity: 1;
+    transform: scale(1.09);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes pulse-out {
+  from {
+    opacity: 0;
+    transform: scale(0.18);
+  }
+  14% {
+    opacity: 0.85;
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.85);
+  }
+}
+@keyframes scatter {
+  from {
+    opacity: 0;
+    transform: rotate(var(--ray)) translateY(3cqw) scale(0.3);
+  }
+  12% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: rotate(var(--ray)) translateY(var(--travel)) scale(1.5);
+  }
+}
+@keyframes impact {
+  from {
+    opacity: 0;
+    transform: scale(1.55);
+    filter: blur(5px);
+  }
+  32% {
+    opacity: 1;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes accrue {
+  from {
+    width: calc(var(--from) * 100%);
+  }
+}
+@keyframes breakthrough {
+  0% {
+    width: calc(var(--from) * 100%);
+  }
+  40%,
+  54% {
+    width: 100%;
+    filter: brightness(1.8);
+    opacity: 1;
+  }
+  64% {
+    width: 100%;
+    opacity: 0;
+  }
+  65% {
+    width: 0;
+    opacity: 1;
+    filter: brightness(1);
+  }
+}

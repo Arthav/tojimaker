@@ -3,16 +3,18 @@ import {
   ArrowLeft,
   ArrowRight,
   BadgeCheck,
+  ChevronsRight,
   Clock3,
   Dumbbell,
   Image as ImageIcon,
   Import,
   ShieldCheck,
 } from 'lucide-react'
+import { Arena, PlayerArt } from './Awakening'
 import { builds, moves, workoutName, type Build } from './catalog'
 import { pretty, weekNames } from './dates'
 import { makePlan, scheduledFor, upcoming } from './engine'
-import { character, experience, rewards } from './experience'
+import { nextSessionXP } from './experience'
 import { equipment, suggestedMinutes, type Data, type Profile } from './model'
 import { usePlanDraft } from './Profile'
 import { nextStep, readSetupDraft, useSetupSteps } from './setupDraft'
@@ -26,10 +28,9 @@ export function setupMode(data: Data) {
 }
 
 function FirstQuest({ profile, adjustment }: { profile: Profile; adjustment: number }) {
-  const { data, today } = useApp()
+  const { data, today, xp: status } = useApp()
   const draft = { ...data, profile, adjustment }
-  const status = experience(data, today)
-  const prize = rewards.session + ((status.days + 1) % rewards.cycle === 0 ? rewards.bonus : 0)
+  const prize = nextSessionXP(status.days)
   const id = scheduledFor(draft, today)
   const { date, plan } =
     id === 'flow' || status.completed
@@ -71,7 +72,7 @@ function FirstQuest({ profile, adjustment }: { profile: Profile; adjustment: num
 }
 
 export function Onboarding({ error, guided }: { error: boolean; guided: boolean }) {
-  const { data, update, go, open, look } = useApp()
+  const { data, update, go, open, xp } = useApp()
   const [restored] = useState(readSetupDraft)
   const existing = data.profile.configured
   const [build, setBuild] = useState<Build | undefined>(
@@ -107,7 +108,8 @@ export function Onboarding({ error, guided }: { error: boolean; guided: boolean 
     })
   }
   return (
-    <div className={'intro stage-' + question + ' theme-' + profile.build}>
+    <div className={'intro stage-' + question} data-build={build}>
+      <Arena />
       <header className="intro-bar">
         <div className="logo">
           <img src="/mark.svg" alt="" />
@@ -115,6 +117,7 @@ export function Onboarding({ error, guided }: { error: boolean; guided: boolean 
             Toji<em>Maker</em>
           </span>
         </div>
+        <SetupProgress step={question} />
         <SoundButton />
         {pickingBuild && guided ? (
           <button type="button" className="link" onClick={() => leave(() => open(null))}>
@@ -141,7 +144,6 @@ export function Onboarding({ error, guided }: { error: boolean; guided: boolean 
         )}
       </header>
       <main className="intro-main">
-        <SetupProgress step={question} />
         {error && (
           <p role="alert" className="notice">
             Browser storage is unavailable. Changes will only last until you close this page.
@@ -150,27 +152,20 @@ export function Onboarding({ error, guided }: { error: boolean; guided: boolean 
         <form className="intro-form" onSubmit={submit}>
           <div className="setup-content" key={question}>
             <div className="setup-heading">
-              {!pickingBuild && (
+              {pickingBuild ? (
+                <div className="player-status">
+                  <span>Level {xp.level}</span>
+                  <i aria-hidden="true" />
+                  <span>Rank {xp.rank.letter}</span>
+                </div>
+              ) : (
                 <div className="setup-art">
-                  <img src={character(profile.build, p.style, look.letter)} alt="" />
+                  <PlayerArt build={profile.build} style={p.style} />
                 </div>
               )}
               <h1 className="display" tabIndex={-1} ref={title}>
                 {headings[question][0]} <em>{headings[question][1]}</em>
               </h1>
-              {pickingBuild && (
-                <div className="intro-switch">
-                  <p>What do you want to train for?</p>
-                  <button
-                    type="button"
-                    className="link"
-                    onClick={() => edit({ style: p.style ? 0 : 1 })}
-                  >
-                    <ImageIcon size={16} />
-                    Switch artwork
-                  </button>
-                </div>
-              )}
               {reviewing && (
                 <p>
                   {builds[profile.build].name} · {profile.level} · {profile.weeks} weeks
@@ -250,8 +245,18 @@ export function Onboarding({ error, guided }: { error: boolean; guided: boolean 
                 : nextStep(question) === 'review'
                   ? 'Preview plan'
                   : 'Continue'}
-              <ArrowRight size={19} />
+              <ChevronsRight size={21} />
             </button>
+            {pickingBuild && (
+              <button
+                type="button"
+                className="link intro-switch"
+                onClick={() => edit({ style: p.style ? 0 : 1 })}
+              >
+                <ImageIcon size={17} />
+                Switch artwork
+              </button>
+            )}
           </div>
         </form>
       </main>

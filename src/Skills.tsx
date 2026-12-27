@@ -2,7 +2,7 @@ import { useState, type CSSProperties, type FormEvent } from 'react'
 import { Check, ChevronRight, CirclePlay, LockKeyhole, Sparkles, Trophy, Undo2 } from 'lucide-react'
 import { builds, moves } from './catalog'
 import { pretty } from './dates'
-import { character, outfits, ranks, type Rank } from './experience'
+import { arenaPortrait, character, outfits, ranks, type Rank } from './experience'
 import { Guide } from './Guide'
 import { Crest } from './Level'
 import { isHold, type Practice } from './model'
@@ -55,7 +55,7 @@ function Portrait({ tier }: { tier: Rank['letter'] }) {
   } = useApp()
   return (
     <span key={tier} className="portrait-art" data-tier={tier}>
-      <img src={character(profile.build, profile.style, tier)} alt="" />
+      <img src={arenaPortrait(profile.build, profile.style, tier)} alt="" />
       {tier === 'S' && (
         <svg aria-hidden="true" className="eclipse-lights" viewBox="0 0 502 502">
           {eclipseLights[profile.build][profile.style].map(([x, y], i) => (
@@ -76,9 +76,9 @@ function Portrait({ tier }: { tier: Rank['letter'] }) {
   )
 }
 
-export function Evolution({ fromLevel }: { fromLevel?: boolean }) {
+export function Evolution({ fromLevel, showUnlock }: { fromLevel?: boolean; showUnlock?: boolean }) {
   const { look, xp, data, open, update, toast } = useApp()
-  const [tier, select] = useState(look)
+  const [tier, select] = useState(showUnlock ? xp.rank : look)
   const locked = tier.at > xp.level
   const auto = !data.outfit || data.outfit !== look.letter
   const selected = look.letter === tier.letter

@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.2.5",
+    "@fontsource-variable/oxanium": "^6.0.0",
     "@fontsource/anton": "^5.2.5",
     "lucide-react": "^0.562.0",
     "react": "^19.2.3",

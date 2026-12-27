@@ -1,6 +1,5 @@
 /* Level, rank and daily quests */
 .level-strip,
-.xp-reward,
 .quest,
 .personalize {
   width: 100%;
@@ -10,8 +9,8 @@
   color: #fff;
 }
 .level-strip {
-  background: #17171b;
-  border: 1px solid #303036;
+  background: var(--card);
+  border: 1px solid var(--edge);
   border-radius: 14px;
 }
 .personalize {
@@ -31,7 +30,7 @@
   margin: -4px 0 -14px;
 }
 .personalize.pending > svg:first-child {
-  color: #ff8073;
+  color: var(--ice);
 }
 @media (hover: hover) {
   .personalize:hover svg {
@@ -47,44 +46,42 @@
   gap: 16px;
   padding: 12px 21px 12px 14px;
 }
-.home-plan .level-strip {
+.quest-board .level-strip {
   border: 0;
   border-top: 1px solid var(--edge);
   border-radius: 0 0 var(--radius) var(--radius);
-  background: none;
+  background: linear-gradient(90deg, #10223e, #0b1629);
   min-height: 68px;
   padding: 10px 16px;
   gap: 12px;
 }
-.home-plan .quest-link {
+.quest-board .quest-link {
   padding-left: 0;
   border-left: 0;
   margin-left: 0;
 }
-.home-plan .level-head {
+.quest-board .level-head {
   flex-wrap: wrap;
   row-gap: 3px;
   white-space: nowrap;
 }
-.home-plan .crest {
+.quest-board .crest {
   width: 48px;
 }
-.home-plan .crest .display {
+.quest-board .crest .display {
   font-size: 17px;
   padding-bottom: 3px;
 }
-.home-plan .level-head .display {
-  font:
-    800 15px/1.25 Manrope,
-    sans-serif;
-  text-transform: none;
+.quest-board .level-head .display {
+  font: 750 17px/1.25 var(--title);
+  text-transform: uppercase;
   transform: none;
   letter-spacing: normal;
 }
-.home-plan .xp-track {
+.quest-board .xp-track {
   height: 5px;
 }
-.home-plan .xp-track:after {
+.quest-board .xp-track:after {
   display: none;
 }
 section > .level-strip {
@@ -154,7 +151,7 @@ section > .level-strip {
   width: 100%;
   border-radius: 3px;
   overflow: hidden;
-  background: #39393f;
+  background: #2c4264;
 }
 .xp-track:after {
   content: '';
@@ -163,7 +160,7 @@ section > .level-strip {
   background: repeating-linear-gradient(
     99deg,
     transparent 0 calc(10% - 2px),
-    #131316aa calc(10% - 2px) 10%
+    #051323aa calc(10% - 2px) 10%
   );
 }
 .xp-track i {
@@ -177,11 +174,10 @@ section > .level-strip {
   font-weight: 800;
   gap: 4px;
   margin-left: 10px;
-  border-left: 1px solid #38383e;
+  border-left: 1px solid var(--edge);
   padding: 8px 0 8px 21px;
 }
-.xp-status,
-.xp-reward {
+.xp-status {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
@@ -190,7 +186,7 @@ section > .level-strip {
   border-radius: 15px;
   background:
     linear-gradient(125deg, color-mix(in srgb, var(--rank-color) 14%, transparent), transparent 70%),
-    #202025;
+    var(--subtle);
 }
 .xp-status .crest {
   width: 86px;
@@ -202,8 +198,7 @@ section > .level-strip {
   font-size: 31px;
   margin-top: 3px;
 }
-.xp-status strong,
-.xp-reward strong {
+.xp-status strong {
   color: #ffda93;
   font-size: 16px;
   text-align: right;
@@ -213,8 +208,7 @@ section > .level-strip {
   font-size: 12px;
 }
 .xp-status .xp-track,
-.xp-status p,
-.xp-reward .xp-track {
+.xp-status p {
   grid-column: 1/-1;
 }
 .xp-status p {
@@ -224,7 +218,7 @@ section > .level-strip {
 .quest {
   gap: 12px;
   border-radius: 11px;
-  background: #222228;
+  background: var(--subtle);
   padding: 14px;
   font-weight: 750;
   font-size: 14px;
@@ -250,7 +244,7 @@ section > .level-strip {
   gap: 8px;
 }
 .quest-stamps > div {
-  background: #26262b;
+  background: var(--subtle);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -270,11 +264,11 @@ section > .level-strip {
   justify-items: center;
   padding: 12px 0 10px;
   gap: 3px;
-  background: #202024;
+  background: var(--subtle);
   border-radius: 12px;
 }
 .rank-ladder > div[aria-current] {
-  background: color-mix(in srgb, var(--rank-color) 16%, #17171a);
+  background: color-mix(in srgb, var(--rank-color) 16%, var(--card));
   box-shadow: inset 0 0 0 1px var(--rank-color);
 }
 .rank-ladder > div.locked .crest {
@@ -292,41 +286,13 @@ section > .level-strip {
   font-size: 12px;
   color: #c4c4ce;
 }
-.xp-reward {
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-  gap: 12px;
-  padding: 17px;
-  text-align: left;
-}
-.xp-reward .display:not(.crest .display) {
-  font-size: 25px;
-  margin-top: 3px;
-}
-.xp-reward .rank-kicker {
-  font-size: 11px;
-  gap: 4px;
-  line-height: 1.3;
-}
-.xp-reward.promoted .crest {
-  animation: rank-pop 0.55s cubic-bezier(0.28, 0.96, 0.45, 1.42);
-}
-@keyframes rank-pop {
-  from {
-    opacity: 0.1;
-    transform: scale(0.62) translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
 @media (max-width: 820px) {
   .level-strip,
-  .home-plan .level-strip {
+  .quest-board .level-strip {
     padding: 10px 12px;
     gap: 11px;
   }
-  .home-plan .level-strip {
+  .quest-board .level-strip {
     min-height: 62px;
   }
   .personalize.pending {
@@ -371,21 +337,10 @@ section > .level-strip {
     padding: 15px;
     gap: 13px;
   }
-  .xp-reward {
-    gap: 9px;
-    padding: 13px;
-  }
-  .xp-reward .crest {
-    width: 60px;
-  }
-  .xp-reward .rank-kicker {
-    font-size: 10px;
-  }
   .xp-status .crest {
     width: 75px;
   }
-  .xp-status strong,
-  .xp-reward strong {
+  .xp-status strong {
     font-size: 15px;
   }
   .xp-status h3.display {
@@ -400,16 +355,16 @@ section > .level-strip {
   }
 }
 @media (min-width: 821px) and (max-width: 980px) {
-  .home-plan .level-strip {
+  .quest-board .level-strip {
     padding-inline: 12px;
     gap: 10px;
   }
-  .home-plan .level-head > span {
+  .quest-board .level-head > span {
     font-size: 10px;
   }
-  .home-plan .quest-link,
-  .home-plan .level-head b,
-  .home-plan .level-head small {
+  .quest-board .quest-link,
+  .quest-board .level-head b,
+  .quest-board .level-head small {
     font-size: 12px;
   }
 }
@@ -419,16 +374,16 @@ section > .level-strip {
     border-top: 1px solid var(--edge);
     padding-top: 14px;
   }
-  .home-plan .crest {
+  .quest-board .crest {
     width: 44px;
   }
-  .home-plan .crest .display {
+  .quest-board .crest .display {
     font-size: 16px;
   }
 }
 @media (max-width: 368px) {
   .level-strip,
-  .home-plan .level-strip {
+  .quest-board .level-strip {
     padding: 9px 8px;
     gap: 7px;
   }
@@ -444,7 +399,7 @@ section > .level-strip {
   .level-head .display {
     font-size: 15px;
   }
-  .home-plan .level-head .display {
+  .quest-board .level-head .display {
     font-size: 13px;
   }
   .level-head b,
@@ -468,8 +423,7 @@ section > .level-strip {
   .xp-status .crest .display {
     font-size: 21px;
   }
-  .xp-status h3.display,
-  .xp-reward .display:not(.crest .display) {
+  .xp-status h3.display {
     font-size: 22px;
   }
   .quest {
@@ -480,21 +434,8 @@ section > .level-strip {
   .bonus {
     font-size: 12px;
   }
-  .xp-reward strong {
-    font-size: 14px;
-  }
-  .xp-reward .crest {
-    width: 46px;
-  }
-  .xp-reward .crest .display {
-    font-size: 16px;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .setup-content,
-  .xp-reward.promoted .crest {
-    animation: none;
-  }
   .xp-track i,
   .build-pick img {
     transition: none;

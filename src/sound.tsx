@@ -23,6 +23,7 @@ let bytes: Promise<ArrayBuffer | undefined> | undefined
 let queued: Cue | undefined
 let serial = 0
 const active = new Set<AudioBufferSourceNode>()
+let celebration: AudioBufferSourceNode | undefined
 function stop() {
   serial++
   queued = undefined
@@ -77,8 +78,14 @@ async function play(name: Cue, id: number) {
   const level = context.createGain()
   level.gain.value = volume / 100
   node.connect(level).connect(context.destination)
+  // A quick replay should restart the rise without layering two impacts.
+  if (name === 'ascend') {
+    celebration?.stop()
+    celebration = node
+  }
   active.add(node)
   node.onended = () => {
+    if (celebration === node) celebration = undefined
     active.delete(node)
     node.disconnect()
     level.disconnect()
@@ -88,7 +95,7 @@ async function play(name: Cue, id: number) {
 }
 
 // Coalesce click, form and dialog events before the next paint. Background changes stay silent.
-const priority: Cue[] = ['tap', 'select', 'close', 'open', 'page', 'save', 'award', 'error']
+const priority: Cue[] = ['tap', 'select', 'close', 'open', 'page', 'save', 'award', 'ascend', 'error']
 export function feedback(cue: Cue) {
   if (volume < 0 || document.hidden) return
   if (queued) {

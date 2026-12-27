@@ -32,6 +32,7 @@ export function Week({ edit = false }: { edit?: boolean }) {
   return (
     <section className="week">
       <Heading
+        art="sword"
         action={
           edit ? (
             <button className="link" onClick={() => open({ kind: 'profile' })}>

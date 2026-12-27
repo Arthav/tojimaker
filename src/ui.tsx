@@ -13,7 +13,7 @@ import { shift, pretty } from './dates'
 import { minutes } from './engine'
 import type { Workout } from './catalog'
 import type { Skill } from './progression'
-import type { experience, Rank } from './experience'
+import type { experience, Gain, Rank } from './experience'
 import { feedback, pendingFeedback } from './sound'
 import type { Data, Meal, Plan, Update } from './model'
 
@@ -21,12 +21,13 @@ export const pages = ['Home', 'Workouts', 'Skills', 'Nutrition', 'Progress'] as 
 export type Page = (typeof pages)[number]
 export type Sheet =
   | { kind: 'skill'; move: Skill }
-  | { kind: 'evolution'; fromLevel?: boolean }
+  | { kind: 'evolution'; fromLevel?: boolean; showUnlock?: boolean }
   | { kind: 'records'; series?: string }
   | { kind: 'profile'; start?: Workout; reviewing?: boolean; automatic?: boolean }
   | { kind: 'workout'; id: Workout }
   | { kind: 'ready'; id: Workout; restDay?: boolean }
-  | { kind: 'summary'; day?: string }
+  | { kind: 'summary'; day?: string; gain?: Gain }
+  | { kind: 'walkReward'; gain: Gain }
   | { kind: 'walk' | 'program' | 'learn' | 'level' | 'setup' }
   | { kind: 'weight' | 'water'; day: string }
   | { kind: 'meal'; day: string; entry?: Meal }
@@ -47,19 +48,19 @@ export type AppState = {
 export const AppContext = createContext<AppState | null>(null)
 export const useApp = () => useContext(AppContext)!
 
-export function Slashes() {
+export function Heading({
+  children,
+  action,
+  art,
+}: {
+  children: ReactNode
+  action?: ReactNode
+  art?: 'sword' | 'potions' | 'medal'
+}) {
   return (
-    <span className="slashes" aria-hidden="true">
-      <i />
-      <i />
-    </span>
-  )
-}
-export function Heading({ children, action }: { children: ReactNode; action?: ReactNode }) {
-  return (
-    <div className="section-head">
+    <div className={art ? 'chapter' : 'section-head'} data-art={art}>
+      {art && <img src={'/art/' + art + '.webp'} alt="" />}
       <h2>
-        <Slashes />
         <span className="display">{children}</span>
       </h2>
       {action}

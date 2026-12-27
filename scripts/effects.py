@@ -52,5 +52,11 @@ mix('close', .24, (0,tap,1), (.005,sample(1.003,1.069,.56),.64))
 mix('save', .25, (0,click,.8), (.006,pop,1), (.066,sample(1.003,1.069,1.08),.65))
 mix('award', .25, (0,click,.8), (0,pop,.6), (.028,glint,.53), (.10,sample(4.076,4.35,.44),.32))
 mix('error', .23, (0,tap,1), (.065,tap,.85))
+# The rising charge breaks at 560 ms, together with the wings in victory.css.
+hit, hz = sf.read(Path(__file__).resolve().parents[1] / 'design/originals/ascend.wav', always_2d=True)
+assert hz == 48000 and len(hit) == 120000
+hit = hit.mean(axis=1).reshape(-1, 2).mean(axis=1)
+hit /= np.max(abs(hit))
+mix('ascend', .23, (0,glint[::-1],.19), (.34,hit,1), (.56,click,.36), (.6,glint,.42))
 sf.write('public/interface.wav',np.concatenate(sprites),out_rate,subtype='PCM_16')
 Path('src/cues.json').write_text(json.dumps(timing,indent=2)+'\n',encoding='utf-8')

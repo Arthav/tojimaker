@@ -69,7 +69,7 @@ export function Settings({
               </p>
             )}
             <button
-              className="primary"
+              className={pending === 'erase' ? 'primary destructive' : 'primary'}
               onClick={() => {
                 if (!replace(pending === 'erase' ? fresh() : pending)) {
                   setError(

@@ -1,15 +1,18 @@
 import { useState } from 'react'
+import { preload } from 'react-dom'
+import { PlayerArt } from './Awakening'
 import { Check, Frown, HeartPulse, Meh, Smile, Timer } from 'lucide-react'
 import { moves, workoutName, type Move } from './catalog'
 import { clock, pretty } from './dates'
 import { adaptation, completedWork, finish, prescription } from './engine'
 import { ratings, isHold, type Active, type Rating, type PerformanceEntry } from './model'
 import { feedback } from './sound'
+import { arenaPortrait, experience, levelAt, nextSessionXP, xpGain } from './experience'
 import { performanceText } from './Program'
 import { SheetFrame, useApp } from './ui'
 
 export function Feedback({ state }: { state: Active }) {
-  const { data, update, today, open } = useApp()
+  const { data, update, today, open, xp } = useApp()
   const [rating, setRating] = useState<Rating>()
   const [difficult, flag] = useState<Move>()
   const [sets, record] = useState<Partial<Record<Move, { reps?: string; load?: string }>>>({})
@@ -19,6 +22,16 @@ export function Feedback({ state }: { state: Active }) {
   const day = state.finishedOn ?? today
   const next = rating && prescription(data, state, day, rating, chosen)
   const unit = data.profile.unit
+  // Prepare the artwork while the player rates the session. Credit still depends on the saved log.
+  if (completedWork(state) && !data.hold && !rating) {
+    const potential = levelAt(xp.xp + nextSessionXP(xp.days))
+    if (potential.level > xp.level) preload('/art/victory.webp', { as: 'image' })
+    if (potential.rank !== xp.rank) {
+      preload(arenaPortrait(data.profile.build, data.profile.style, potential.rank.letter), {
+        as: 'image',
+      })
+    }
+  }
   const save = () => {
     if (!rating) return
     const numbers: PerformanceEntry[] = []
@@ -34,9 +47,13 @@ export function Feedback({ state }: { state: Active }) {
         })
     }
     const patch = finish(data, state, today, rating, note, chosen, numbers)
-    if (patch.history?.[0].complete) feedback('award')
+    const gain =
+      patch.history?.[0].complete && !patch.hold
+        ? xpGain(xp.xp, experience({ history: patch.history, walks: data.walks }, today).xp)
+        : undefined
+    if (gain) feedback(gain.event === 'workout' ? 'award' : 'ascend')
     update(patch)
-    open({ kind: 'summary' })
+    open({ kind: 'summary', gain })
   }
   return (
     <SheetFrame title="Session feedback">
@@ -47,13 +64,13 @@ export function Feedback({ state }: { state: Active }) {
         }}
       >
         <div className="form-body">
-          <div className="feedback-summary">
-            <Timer size={21} />
-            <b>
-              {workoutName(state.plan.id)}
-              {day !== today && ' · ' + pretty(day)}
-            </b>
-            <span>{clock(state.elapsed)}</span>
+          <div className="feedback-summary" data-build={data.profile.build}>
+            <PlayerArt build={data.profile.build} style={data.profile.style} />
+            <b>{workoutName(state.plan.id)}</b>
+            <span>
+              <Timer size={17} />
+              {clock(state.elapsed)} {day !== today && ' · ' + pretty(day)}
+            </span>
           </div>
           {!completedWork(state) && (
             <p className="notice">

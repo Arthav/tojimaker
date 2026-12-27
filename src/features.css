@@ -4,7 +4,7 @@
   gap: 9px;
   align-items: center;
   border-radius: 10px;
-  background: #18181c;
+  background: var(--card);
   border: 1px solid var(--edge);
   color: var(--soft);
   padding-inline: 12px;
@@ -22,7 +22,7 @@
   outline: none;
 }
 .search:focus-within {
-  border-color: #a0a0ac;
+  border-color: var(--ice);
 }
 .filters {
   display: flex;
@@ -30,18 +30,18 @@
   gap: 8px;
 }
 .filters button {
-  border-radius: 99px;
-  color: #c9c9d0;
-  background: #19191e;
+  border-radius: 7px;
+  color: #c9d6eb;
+  background: var(--card);
   border: 1px solid var(--edge);
   font-size: 13px;
   min-height: 37px;
-  padding: 6px 16px;
+  padding: 6px 14px;
   overflow-wrap: anywhere;
 }
 .filters button[aria-pressed='true'] {
-  color: #151517;
-  background: #f8f8fa;
+  color: #061125;
+  background: var(--ice);
 }
 .library {
   display: grid;
@@ -86,7 +86,7 @@
   inset: 0;
   z-index: -1;
   background:
-    linear-gradient(90deg, #08080bb8, transparent 85%), linear-gradient(0deg, #0b0b10ed, transparent 73%);
+    linear-gradient(90deg, #030b1cdb, transparent 85%), linear-gradient(0deg, #020b1af7, transparent 73%);
 }
 .cover .display,
 .detail-cover .display {
@@ -112,14 +112,14 @@
   position: absolute;
   top: 13px;
   right: 13px;
-  background: #101015c9;
+  background: #081227c9;
   border: 1px solid #ffffff40;
   border-radius: 11px;
   width: 37px;
   height: 37px;
 }
 .mark[aria-pressed='true'] {
-  color: #ff5745;
+  color: #ffcb6d;
 }
 .detail-cover {
   display: flex;
@@ -130,7 +130,7 @@
   align-items: center;
 }
 .detail-cover:before {
-  background: linear-gradient(90deg, #08080b99, transparent 80%);
+  background: linear-gradient(90deg, #02091acf, transparent 80%);
 }
 .equipment {
   display: flex;
@@ -149,7 +149,7 @@
   margin-top: 16px;
 }
 .empty svg {
-  color: #787884;
+  color: #8ca7d0;
   width: 32px;
   height: 32px;
 }
@@ -160,7 +160,7 @@
 .date-control button:nth-child(2) {
   min-width: 90px;
   min-height: 40px;
-  color: #eee;
+  color: white;
 }
 .stats {
   display: grid;
@@ -293,17 +293,17 @@
   max-height: min(92dvh, 940px);
   margin: auto;
   padding: 0;
-  border: 1px solid #323238;
-  border-radius: 20px;
+  border: 1px solid #385577;
+  border-radius: 16px;
   color: white;
   background: var(--card);
   box-shadow: 0 28px 120px #0009;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: #494951 transparent;
+  scrollbar-color: #36557a transparent;
 }
 .sheet[open] {
-  animation: slide 0.2s ease-out both;
+  animation: slide 0.26s var(--land) both;
 }
 @keyframes slide {
   from {
@@ -316,7 +316,7 @@
   }
 }
 .sheet::backdrop {
-  background: #030305bb;
+  background: #010714cc;
   backdrop-filter: blur(5px);
 }
 .sheet-title,
@@ -334,7 +334,8 @@
   border-bottom: 1px solid var(--edge);
 }
 .sheet-title h2 {
-  font-size: 25px;
+  font: 750 1.25rem/1.2 var(--title);
+  transform: none;
   margin-right: auto;
 }
 .sheet-title .icon {
@@ -443,9 +444,9 @@ details p {
 .notice {
   padding: 14px 16px;
   border-radius: 11px;
-  background: #252529;
+  background: var(--subtle);
   font-size: 13px;
-  color: #c6c6cd;
+  color: #d4e1f7;
 }
 .mini {
   gap: 11px;
@@ -474,7 +475,7 @@ details p {
   gap: 5px;
   align-items: stretch;
   padding: 4px;
-  background: #0f0f12;
+  background: #060f20;
   border-radius: 12px;
   border: 1px solid var(--edge);
 }
@@ -483,7 +484,7 @@ details p {
   flex: 1;
   padding: 0 12px;
   min-height: 39px;
-  color: #b4b4bd;
+  color: var(--soft);
   font-size: 14px;
   white-space: nowrap;
   font-weight: 700;
@@ -491,7 +492,7 @@ details p {
 }
 .choices button[aria-pressed='true'] {
   color: white;
-  background: #303036;
+  background: #1d4d84;
 }
 .week-picker {
   padding: 0;
@@ -500,7 +501,7 @@ details p {
   gap: 7px;
 }
 .week-picker button {
-  background: #232328;
+  background: var(--subtle);
   padding: 0;
   min-height: 42px;
   border-radius: 10px;
@@ -537,8 +538,8 @@ details p {
   padding: 12px 14px;
   border-radius: 10px;
   color: white;
-  background: #0f0f12;
-  border: 1px solid #36363c;
+  background: #060f20;
+  border: 1px solid #385279;
   font:
     600 16px/1.45 Manrope,
     system-ui,
@@ -554,7 +555,7 @@ details p {
 }
 .field input:focus,
 .field textarea:focus {
-  border-color: #f77366;
+  border-color: var(--ice);
 }
 .input-unit input {
   padding-right: 36px;
@@ -579,7 +580,7 @@ input::-webkit-inner-spin-button {
   margin: 0;
   width: 19px;
   height: 19px;
-  accent-color: var(--red);
+  accent-color: var(--ice);
 }
 .limits {
   color: #e4e4e9;
@@ -587,7 +588,7 @@ input::-webkit-inner-spin-button {
 }
 .limits summary {
   min-height: 34px;
-  color: #ff8173;
+  color: var(--ice);
   font-weight: 700;
   justify-content: space-between;
 }
@@ -606,15 +607,6 @@ input::-webkit-inner-spin-button {
 .player-foot .pair {
   width: 100%;
 }
-.feedback-summary {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  color: #cccbd3;
-}
-.feedback-summary span {
-  margin-left: auto;
-}
 .ratings {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -627,14 +619,14 @@ input::-webkit-inner-spin-button {
   align-items: center;
   gap: 8px;
   font-size: 14px;
-  background: #222227;
+  background: var(--subtle);
   border: 1px solid var(--edge);
   border-radius: 12px;
 }
 .ratings button[aria-pressed='true'] {
-  background: #47211d;
-  color: #ff887c;
-  border-color: #f45140;
+  background: #153a62;
+  color: #aeebff;
+  border-color: #69d4ff;
 }
 @media (hover: hover) {
   .cover:hover img {
@@ -644,7 +636,7 @@ input::-webkit-inner-spin-button {
   .choices button:hover,
   .week-picker button:hover,
   .ratings button:hover {
-    background: #36363b;
+    background: #213d67;
     color: white;
   }
 }

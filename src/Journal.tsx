@@ -274,7 +274,9 @@ export function Nutrition() {
   return (
     <>
       <section>
-        <Heading action={<DateControl day={day} change={setChosen} />}>Nutrition</Heading>
+        <Heading art="potions" action={<DateControl day={day} change={setChosen} />}>
+          Nutrition
+        </Heading>
         <div className="stats">
           <div className="panel meal">
             <span className="square">

@@ -100,7 +100,7 @@ export function Ready({ id, restDay }: { id: Workout; restDay?: boolean }) {
             Recovery is optional. You can take today off. Your next training day is {pretty(next.date)}.
           </p>
         )}
-        <div className="stack">
+        <div className="stack briefing">
           <span className="over">
             {minutes(plan)} min · {plan.rounds} {plan.rounds === 1 ? 'round' : 'rounds'} · {plan.work}s
             work / {60 - plan.work}s rest
@@ -366,7 +366,7 @@ export function Session({
       <div className={'studio' + (rest ? ' resting' : '')}>
         <progress value={total - remaining} max={total} aria-label="Workout progress" />
         <div className="clock-row">
-          <div>
+          <div key={label}>
             <div className="over" aria-live="polite">
               {label}
             </div>

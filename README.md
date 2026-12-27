@@ -1,12 +1,14 @@
 # TojiMaker
 
-A mobile-first fitness web app for adults. First-time setup asks seven questions, one at a time, then previews your first workout. Use **Back** to change an answer. For more detail, choose **Adjust individual movements** on the movement screen or **Track weight** on the program length screen. Both are optional. Unsaved weight entries clear on refresh.
+A mobile-first fitness web app for adults. Choose a build to set your training focus. **Switch artwork** changes your character without changing the workout. The arena takes on your build’s color, and Home shows the character and outfit you’ve equipped. The opening is silent and respects reduced motion.
+
+First-time setup asks seven questions, one at a time, then previews your first workout. Use **Back** to change an answer. For more detail, choose **Adjust individual movements** on the movement screen or **Track weight** on the program length screen. Both are optional. Unsaved weight entries clear on refresh.
 
 Choose **Import backup** to move existing progress or **Explore first** to browse. Until you save a plan, setup reopens when you return. You can dismiss it and use **Personalize myself** at the top of Home later. **Set up & start** asks four questions before you review your session. Choose **All plan settings** there for the full setup. After saving, use **Personalize myself** to edit your plan or **Profile & data → Guided setup** to repeat the questions between sessions.
 
-On **Home**, start or resume today's workout at the top. Use **Daily check-in** for weight, calories, water and walking. **View program** shows your training phases, **Change build** switches your focus, and **Weekly plan** opens the next seven days in Workouts.
+On **Home**, start or resume today's workout at the top. The daily quest previews the XP available for completing your workout, including any consistency bonus. Tap the level bar below it to see your quests. Use **Daily check-in** for weight, calories, water and walking. **View program** shows your training phases, **Change build** switches your focus, and **Weekly plan** opens the next seven days in Workouts.
 
-[Phone preview](docs/phone.png) · [Desktop preview](docs/desktop.png) · [Workout library](docs/library.png)
+[Opening screen](docs/awakening.png) · [Phone preview](docs/phone.png) · [Desktop preview](docs/desktop.png) · [Workout library](docs/library.png)
 
 <p>
   <img src="docs/guide.png" width="30%" alt="Searchable illustrated exercise guide">
@@ -23,7 +25,7 @@ npm ci
 npm run dev
 ```
 
-Use the local address printed by Vite. To check the production build with its offline support, run `npm run build` and `npm run preview`. After the first successful production load on HTTPS or localhost, the service worker caches the entire app, including about 12 MB of silent videos and posters, rank portraits and interface sounds. Once the cache is ready, reopening or refreshing the app uses the new build. Open workouts continue without a forced reload.
+Use the local address printed by Vite. To check the production build with its offline support, run `npm run build` and `npm run preview`. After the first successful production load on HTTPS or localhost, the service worker caches the entire app, including about 17 MB of silent videos and posters, rank portraits and interface sounds. Once the cache is ready, reopening or refreshing the app uses the new build. Open workouts continue without a forced reload.
 
 ## Host on Vercel
 
@@ -50,10 +52,14 @@ Localhost, previews and the public site each have separate browser storage. Open
 ## Levels and quests
 
 <p>
-  <img src="docs/onboarding.png" width="30%" alt="First visit with three training goals">
   <img src="docs/level-up.png" width="30%" alt="First workout reaching level 2">
+  <img src="docs/rank-up.png" width="30%" alt="Reaching rank D and unlocking the Training kit">
   <img src="docs/quests.png" width="30%" alt="Daily quests and rank progress">
 </p>
+
+After you save a qualifying workout, the results show earned XP, any consistency bonus and the amount left until your next level. When you level up, the XP meter fills and crystal wings appear in your build’s color. A new rank triggers a gold burst and reveals your new outfit. Tap the unlock to see it in **Character evolution**. A pinned outfit stays equipped.
+
+**Replay celebration** repeats the effect without changing your journal. With reduced motion enabled, you see the final result immediately. A walk that earns a new level also gets a reveal.
 
 Open the rank badge on Home or Progress for daily quests and rank milestones. Player level is independent of exercise difficulty. The app calculates XP from saved dates in the local journal, including older backups. Reopening a summary, restoring the same history or changing the duration of a walk never stacks rewards.
 
@@ -68,9 +74,9 @@ Level 1 takes 100 XP. Each next level costs 25 XP more, with excess carrying ove
 ## Skills, records and character evolution
 
 <p>
-  <img src="docs/skills.png" width="30%" alt="Skill tree with completed, available and locked steps">
+  <img src="docs/skills.png" width="30%" alt="Skill tree with available and locked steps">
   <img src="docs/evolution.png" width="30%" alt="Previewing the Eclipse outfit">
-  <img src="docs/record.png" width="30%" alt="New dumbbell row record in the workout summary">
+  <img src="docs/record.png" width="30%" alt="New chair stand record in the workout summary">
 </p>
 
 **Skills** has 14 steps across push-ups, squats, core and pull-ups. Open a step to watch the movement and see its requirements. Confirm **Mark comfortable** after you can do it comfortably with control. The next step respects your plan limits and equipment. Confirm access to a fixed bar on the pull-up path. Training holds pause practice. To undo a milestone, start with the most recently completed step on that path.
@@ -105,7 +111,7 @@ The browser suite serves the built project on local ports 4193 and 4194 and laun
 
 ## Rebuild the demonstrations
 
-The original 2D exercise poses are in [scripts/pose.mjs](scripts/pose.mjs) and the character, equipment and scene renderer is in [scripts/illustrate.mjs](scripts/illustrate.mjs). The release includes ready-to-play files under `public/demos`. A normal site build needs no video encoder.
+The original 2D exercise poses are in [scripts/pose.mjs](scripts/pose.mjs) and the character, equipment and scene renderer is in [scripts/illustrate.mjs](scripts/illustrate.mjs). The background uses `public/art/moon-gate.webp` from the [arena artwork](ARTWORK.md). The release includes ready-to-play files under `public/demos`. A normal site build needs no video encoder.
 
 Run `node scripts/clips.mjs review` to inspect pose sheets in `.review/poses`. To render fresh clips, install FFmpeg with libx264 on the path or set `FFMPEG_PATH` to its executable. Run `node scripts/clips.mjs build` for all movements or `node scripts/clips.mjs build sit wall` for selected movement IDs. Each silent H.264 loop streams directly to FFmpeg at 840 × 504 and 25 fps with a WebP preview. Rerun the production build and offline tests after editing.
 
@@ -123,7 +129,10 @@ The new form cues draw on the [ACE pull-up guide](https://www.acefitness.org/res
 | [src/Profile.tsx](src/Profile.tsx) | Body and training preferences |
 | [src/SetupQuestion.tsx](src/SetupQuestion.tsx), [src/setupDraft.ts](src/setupDraft.ts) | Shared setup questions, progress, navigation and draft storage |
 | [src/Onboarding.tsx](src/Onboarding.tsx), [src/journey.css](src/journey.css) | First-open questions and personalized preview |
+| [src/Awakening.tsx](src/Awakening.tsx), [src/awakening.css](src/awakening.css) | Arena, character artwork, build colors and motion |
 | [src/experience.ts](src/experience.ts), [src/Level.tsx](src/Level.tsx), [src/level.css](src/level.css) | Experience calculation, quest status, rank and level rewards |
+| [src/Victory.tsx](src/Victory.tsx), [src/victory.css](src/victory.css) | Workout and walk results, level and rank reveals, outfit preview and replay |
+| [src/chapters.css](src/chapters.css) | Shared styling for training, journal, quests and progress |
 | [src/progression.ts](src/progression.ts), [src/Skills.tsx](src/Skills.tsx), [src/Records.tsx](src/Records.tsx), [src/skills.css](src/skills.css) | Milestones, rank portraits, practice logs and personal records |
 | [src/sound.tsx](src/sound.tsx), [src/cues.json](src/cues.json) | Interaction sounds, device volume and mute |
 | [src/Session.tsx](src/Session.tsx), [src/Guide.tsx](src/Guide.tsx), [src/coaching.ts](src/coaching.ts) | Player, demos, cues and substitutions |

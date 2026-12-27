@@ -9,9 +9,6 @@
   .hero {
     min-height: clamp(330px, 45dvh, 375px);
   }
-  .hero-art {
-    object-position: var(--pos) 18%;
-  }
   .hero-info {
     padding-block: 27px;
   }
@@ -67,11 +64,6 @@
   }
 }
 @media (max-width: 980px) {
-  .hero:before {
-    background:
-      linear-gradient(90deg, #09090cbb, #09090c6e 45%, transparent 72%),
-      linear-gradient(0deg, #09090cb8, transparent 60%);
-  }
   :root {
     --gutter: 3.4vw;
     --gap: 18px;
@@ -103,7 +95,6 @@
   }
   .hero {
     min-height: 320px;
-    border-radius: 17px;
   }
   .hero-info {
     padding: 30px 34px;
@@ -194,8 +185,8 @@
     width: 100%;
     height: calc(var(--nav) + var(--bottom));
     padding: 0 env(safe-area-inset-right) var(--bottom) env(safe-area-inset-left);
-    background: #131316fa;
-    border-top: 1px solid #2c2c31;
+    background: #081122fa;
+    border-top: 1px solid var(--edge);
     z-index: 6;
     justify-content: space-evenly;
     gap: 0;
@@ -214,7 +205,7 @@
     height: 21px;
   }
   nav a[aria-current] {
-    color: #ff5547;
+    color: var(--ice);
   }
   nav a[aria-current]:after {
     display: none;
@@ -337,7 +328,6 @@
     width: 20px;
   }
   .hero {
-    border-radius: 16px;
     min-height: 0;
     align-items: stretch;
   }
@@ -346,47 +336,38 @@
     width: 100%;
     min-height: clamp(302px, 74vw, 340px);
   }
-  .hero-art {
-    height: 88%;
-    width: auto;
-    left: 76%;
-    max-width: none;
-    right: auto;
-    translate: calc(-1 * var(--pos)) 0;
-    object-position: right top;
-    mask-image: linear-gradient(#000 67%, transparent 100%);
+  .hero .player-art {
+    width: 68%;
+    height: 89%;
+    mask-image:
+      linear-gradient(90deg, transparent, #000 51%), linear-gradient(#000 48%, transparent 94%);
+    mask-composite: intersect;
   }
-  .hero {
-    background: #101013;
-  }
-  .hero:before {
+  .hero .arena:after {
     background:
-      linear-gradient(90deg, #0e0e11d6, #0e0e1185 39%, transparent 67%),
-      linear-gradient(0deg, #0f0f13 3%, #0b0b0dd9 22%, transparent 55%);
+      linear-gradient(0deg, #03091a 6%, #061029b8 36%, transparent 78%),
+      linear-gradient(90deg, #061027bc, transparent 82%);
   }
-  .hero .eyebrow {
-    color: #ff7366;
-    text-shadow: 0 1px 5px #000;
+  .hero .insignia {
+    width: 16px;
+  }
+  .hero .quest-reward {
+    padding-left: 7px;
   }
   .hero-title {
     text-shadow: 0 2px 16px #08080b94;
-  }
-  .hero-title {
-    font-size: clamp(44px, 11.7vw, 60px);
+    font-size: clamp(40px, 10.4vw, 55px);
     margin: 23px 0 24px;
     line-height: 1.045;
     transform: skewX(-9deg);
   }
   .hero-title.long {
-    font-size: clamp(33px, 9.6vw, 54px);
+    font-size: clamp(32px, 8.65vw, 50px);
   }
   .eyebrow {
     font-size: 10px;
     gap: 7px;
     letter-spacing: 0.115em;
-  }
-  .eyebrow > span {
-    width: 18px;
   }
   .meta {
     font-size: 12px;
@@ -416,7 +397,6 @@
   .hero-actions .secondary {
     padding: 0 9px;
     min-height: 46px;
-    border-radius: 9px;
     font-size: 14px;
   }
   .hero-actions svg {
@@ -470,13 +450,6 @@
   .section-head h2 {
     font-size: 21px;
     gap: 8px;
-  }
-  .slashes {
-    gap: 2px;
-  }
-  .slashes i {
-    width: 3px;
-    height: 17px;
   }
   .date,
   .link {
@@ -740,14 +713,11 @@
     min-height: 266px;
   }
   .hero-title {
-    font-size: 38px;
+    font-size: 34px;
     margin: 23px 0 24px 2px;
   }
   .hero-title.long {
     font-size: 31px;
-  }
-  .hero-art {
-    left: 77%;
   }
   .eyebrow {
     font-size: 9px;

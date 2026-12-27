@@ -1,9 +1,8 @@
 import { type CSSProperties } from 'react'
-import { Check, ChevronRight, Dumbbell, Footprints, LockKeyhole, Sparkles, Trophy } from 'lucide-react'
+import { Check, ChevronRight, Dumbbell, Footprints, LockKeyhole, Trophy } from 'lucide-react'
 import { workoutName } from './catalog'
 import { scheduledFor } from './engine'
-import { character, experience, levelAt, ranks, rewards, outfits, type Rank } from './experience'
-import type { Log } from './model'
+import { character, type levelAt, ranks, rewards, outfits, type Rank } from './experience'
 import { SheetFrame, useApp } from './ui'
 
 function tint(rank: Rank) {
@@ -25,8 +24,7 @@ export function Crest({ rank }: { rank: Rank }) {
   )
 }
 
-type Status = ReturnType<typeof experience>
-function Meter({ status }: { status: Status }) {
+export function Meter({ status }: { status: ReturnType<typeof levelAt> }) {
   return (
     <span
       className="xp-track"
@@ -179,35 +177,5 @@ export function LevelSheet() {
         </div>
       </div>
     </SheetFrame>
-  )
-}
-
-export function EarnedXP({ log }: { log: Log }) {
-  const { open, xp: s } = useApp()
-  const earned = s.earned.get(log) ?? 0
-  if (!earned) return log.complete ? <p className="notice">Workout XP is awarded once per day.</p> : null
-  const before = levelAt(s.xp - earned)
-  const promotion = before.rank !== s.rank
-  const up = before.level < s.level
-  return (
-    <button
-      className={'xp-reward' + (up ? ' promoted' : '')}
-      style={tint(s.rank)}
-      onClick={() => open({ kind: 'level' })}
-    >
-      <Crest rank={s.rank} />
-      <span className="grow">
-        <span className="rank-kicker">
-          {up && <Sparkles size={15} />}
-          {promotion ? 'Rank up · Rank ' + s.rank.letter : up ? 'Level up' : 'Workout complete'}
-        </span>
-        <span className="display">Level {s.level}</span>
-        {promotion && <small>{outfits[s.rank.letter]} unlocked</small>}
-        {earned > rewards.session && <small>Includes {rewards.bonus} XP consistency bonus</small>}
-      </span>
-      <strong>+{earned} XP</strong>
-      <ChevronRight size={16} />
-      <Meter status={s} />
-    </button>
   )
 }

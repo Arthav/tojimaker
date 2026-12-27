@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { ChevronRight, Footprints, Medal, Trophy } from 'lucide-react'
+import { ChevronRight, Footprints, Trophy } from 'lucide-react'
 import { moves, workoutName } from './catalog'
 import { clock, pretty, shift, weekday } from './dates'
 import { adaptation, makePlan, minutes, program, scheduledFor, upcoming, weeklyStreak } from './engine'
 import { type Data, type PerformanceEntry } from './model'
 import { Heading, SheetFrame, useApp } from './ui'
-import { EarnedXP } from './Level'
-import { experience, rewards } from './experience'
+import { ResultActions, Victory } from './Victory'
+import { experience, xpGain, type Gain } from './experience'
 import { NewRecords } from './Records'
 import { feedback } from './sound'
 
@@ -170,7 +170,7 @@ export function ProgramSheet() {
 }
 
 export function WalkEditor() {
-  const { data, today, open, toast, update } = useApp()
+  const { data, today, open, toast, update, xp } = useApp()
   const [date, changeDate] = useState(today)
   const [walk, setWalk] = useState(String(data.walks?.[today] ?? ''))
   const [goal, setGoal] = useState(String(data.walkingGoal || ''))
@@ -191,18 +191,15 @@ export function WalkEditor() {
           if (+walk) walks[date] = +walk
           else delete walks[date]
           update({ walks, walkingGoal: +goal })
-          open(null)
-          const before = experience(data, today)
           const after = experience({ history: data.history, walks }, today)
-          if (after.level > before.level) feedback('award')
-          toast(
-            after.xp > before.xp
-              ? (after.level > before.level ? 'Level up · Level ' + after.level : 'Walk logged') +
-                  ' · +' +
-                  rewards.walk +
-                  ' XP'
-              : 'Walking updated',
-          )
+          const gain = xpGain(xp.xp, after.xp)
+          if (gain && after.level > xp.level) {
+            feedback('ascend')
+            open({ kind: 'walkReward', gain })
+          } else {
+            open(null)
+            toast(gain ? 'Walk logged · +' + gain.amount + ' XP' : 'Walking updated')
+          }
         }}
       >
         <div className="form-body">
@@ -274,9 +271,10 @@ export function WalkEditor() {
   )
 }
 
-export function Summary({ day }: { day?: string }) {
-  const { data, today, open, go } = useApp()
+export function Summary({ day, gain }: { day?: string; gain?: Gain }) {
+  const { data, today, xp } = useApp()
   const log = (day && data.history.find((l) => l.complete && l.day === day)) || data.history[0]
+  const earned = !data.hold && log.complete ? xp.earned.get(log) : undefined
   // A late rating leaves today's scheduled workout available.
   const due = scheduledFor(data, today)
   const next =
@@ -301,60 +299,59 @@ export function Summary({ day }: { day?: string }) {
     <SheetFrame
       title={data.hold ? 'Training paused' : log.complete ? 'Workout complete' : 'Partial workout'}
     >
-      <div className="form-body">
-        <div className="scoreboard">
-          <Medal />
-          <b className="display">{workoutName(log.plan.id)}</b>
-          <span>
-            {clock(log.seconds)} logged ·{' '}
-            {log.workSeconds === undefined ? log.plan.level : clock(log.workSeconds) + ' main work'}
-          </span>
-        </div>
-        {!data.hold && <EarnedXP log={log} />}
-        {!data.hold && log.complete && <NewRecords log={log} />}
-        {award && (
-          <div className="award">
-            <Trophy size={20} />
-            {award}
-          </div>
-        )}
-        {!log.complete && !data.hold && (
-          <p>Partial sessions stay in your history. They don’t earn streaks or increase difficulty.</p>
-        )}
-        {!data.hold && (
-          <div className="stack">
-            <span className="over">
-              {p.finished ? 'Program complete' : 'Next training day · ' + pretty(next.date)}
+      <div className="results">
+        {!!earned && <Victory gain={gain} earned={earned} />}
+        <div className="form-body result-details">
+          <div className="scoreboard">
+            <b className="display">{workoutName(log.plan.id)}</b>
+            <span>
+              {clock(log.seconds)} logged ·{' '}
+              {log.workSeconds === undefined ? log.plan.level : clock(log.workSeconds) + ' main work'}
             </span>
-            <h3>
-              {workoutName(next.plan.id)} · {minutes(next.plan)} min
-            </h3>
-            <p>{adaptation(data.profile, data.adjustment, 'right')}</p>
-            {log.plan.id !== 'flow' && !log.lighter && next.plan.work !== log.plan.work && (
-              <p>
-                Work time changed from {log.plan.work}s to {next.plan.work}s per move.
-              </p>
+            {award && !data.hold && (
+              <div className="award">
+                <Trophy size={20} />
+                {award}
+              </div>
             )}
-            {log.difficult && <p>{moves[log.difficult][0]} will be replaced with a gentler option.</p>}
           </div>
-        )}
-        {data.hold && <p>{adaptation(data.profile, data.adjustment, 'pain')}</p>}
-        {!!log.sets?.length && (
-          <div>
-            {log.sets.map((s) => (
-              <p key={s.move}>
-                {moves[s.move][0]} · {performanceText(s)}
-              </p>
-            ))}
-          </div>
-        )}
-        <button className="primary" onClick={() => go('Progress')}>
-          See progress
-        </button>
-        <button className="secondary" onClick={() => open(null)}>
-          Done
-        </button>
+          {!data.hold && log.complete && !earned && (
+            <p className="notice">Workout XP is awarded once per day.</p>
+          )}
+          {!data.hold && log.complete && <NewRecords log={log} />}
+          {!log.complete && !data.hold && (
+            <p>Partial sessions stay in your history. They don’t earn streaks or increase difficulty.</p>
+          )}
+          {!data.hold && (
+            <div className="stack">
+              <span className="over">
+                {p.finished ? 'Program complete' : 'Next training day · ' + pretty(next.date)}
+              </span>
+              <h3>
+                {workoutName(next.plan.id)} · {minutes(next.plan)} min
+              </h3>
+              <p>{adaptation(data.profile, data.adjustment, 'right')}</p>
+              {log.plan.id !== 'flow' && !log.lighter && next.plan.work !== log.plan.work && (
+                <p>
+                  Work time changed from {log.plan.work}s to {next.plan.work}s per move.
+                </p>
+              )}
+              {log.difficult && <p>{moves[log.difficult][0]} will be replaced with a gentler option.</p>}
+            </div>
+          )}
+          {data.hold && <p>{adaptation(data.profile, data.adjustment, 'pain')}</p>}
+          {!!log.sets?.length && (
+            <div>
+              {log.sets.map((s) => (
+                <p key={s.move}>
+                  {moves[s.move][0]} · {performanceText(s)}
+                </p>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
+      <ResultActions />
     </SheetFrame>
   )
 }

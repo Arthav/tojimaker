@@ -14,7 +14,7 @@ import {
   type Profile,
 } from './model'
 import { Choices, SheetFrame, useApp } from './ui'
-import { character } from './experience'
+import { arenaPortrait, character } from './experience'
 import { ability, headings, SetupProgress, SetupQuestion, WeightField } from './SetupQuestion'
 import { nextStep, type Question } from './setupDraft'
 export { ability, WeightField } from './SetupQuestion'
@@ -83,7 +83,7 @@ function ProfileBuild({ draft, title }: { draft: PlanDraft; title?: Ref<HTMLHead
             aria-pressed={p.build === b}
             onClick={() => edit({ build: b })}
           >
-            <img alt="" src={character(b, p.style, look.letter)} />
+            <img alt="" src={arenaPortrait(b, p.style, look.letter)} />
             {p.build === b && (
               <span className="tick">
                 <Check size={15} strokeWidth={3} />

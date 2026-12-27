@@ -108,18 +108,18 @@ function WeightTrend() {
             >
               <defs>
                 <linearGradient id="shade" x2="0" y2="1">
-                  <stop stopColor="#ff4533" stopOpacity=".3" />
-                  <stop offset="1" stopColor="#ff4533" stopOpacity="0" />
+                  <stop stopColor="var(--ice)" stopOpacity=".36" />
+                  <stop offset="1" stopColor="var(--ice)" stopOpacity="0" />
                 </linearGradient>
               </defs>
               {[16, 75, 134].map((y) => (
-                <path d={'M0 ' + y + ' h600'} key={y} stroke="#333338" strokeDasharray="3 4" />
+                <path d={'M0 ' + y + ' h600'} key={y} stroke="var(--edge)" strokeDasharray="3 4" />
               ))}
               <polygon fill="url(#shade)" points={'8,150 ' + points.join(' ') + ' 592,150'} />
               <polyline
                 fill="none"
                 points={points.join(' ')}
-                stroke="#ff4533"
+                stroke="var(--ice)"
                 strokeWidth={3}
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -187,15 +187,26 @@ function WeightTrend() {
   )
 }
 export default function Progress() {
-  const { data, today, open } = useApp()
+  const { data, today, open, xp } = useApp()
   const pending = data.active?.feedback ? data.active : null
   const complete = data.history.filter((log) => log.complete)
   const minutes = Math.floor(data.history.reduce((n, log) => n + log.seconds, 0) / 60)
   return (
     <>
       <section>
-        <Heading>Progress</Heading>
-        <LevelStrip />
+        <div className="quest-board">
+          <Heading
+            art="medal"
+            action={
+              <span className="lifetime-xp">
+                {xp.xp.toLocaleString()} XP <small>All time</small>
+              </span>
+            }
+          >
+            Progress
+          </Heading>
+          <LevelStrip />
+        </div>
         <div className="stats">
           <div className="panel weight">
             <span className="square">
@@ -265,6 +276,7 @@ export default function Progress() {
                     {moves[s.move][0]} · {performanceText(s)}
                   </p>
                 ))}
+                {xp.earned.has(log) && <p className="log-xp">+{xp.earned.get(log)} XP</p>}
                 <p>
                   {log.plan.level} · {log.plan.work}s work / {60 - log.plan.work}s rest
                 </p>
