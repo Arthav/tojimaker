@@ -157,12 +157,13 @@ export function nextAdjustment(current: number, rating: Rating, active: Active) 
 export function finish(
   data: Data,
   active: Active,
-  day: string,
+  today: string,
   rating: Rating,
   note: string,
   difficult?: Move,
   sets?: PerformanceEntry[],
 ): Partial<Data> {
+  const day = active.finishedOn ?? today
   const adjustment = prescription(data, active, day, rating, difficult)
   const log: Log = {
     day,

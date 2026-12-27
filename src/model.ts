@@ -88,6 +88,8 @@ const active = z
     lighter: z.boolean().optional(),
     swaps: z.array(move).max(5).optional(),
     feedback: z.boolean(),
+    // Older backups did not store the date of the transition to feedback.
+    finishedOn: day.optional(),
     endedEarly: z.boolean(),
   })
   .refine((s) => s.index < s.plan.rounds * 10 + 4)

@@ -187,7 +187,8 @@ function WeightTrend() {
   )
 }
 export default function Progress() {
-  const { data, today } = useApp()
+  const { data, today, open } = useApp()
+  const pending = data.active?.feedback ? data.active : null
   const complete = data.history.filter((log) => log.complete)
   const minutes = Math.floor(data.history.reduce((n, log) => n + log.seconds, 0) / 60)
   return (
@@ -216,6 +217,20 @@ export default function Progress() {
           </div>
         </div>
       </section>
+      {pending && (
+        <div className="panel list">
+          <button className="option" onClick={() => open({ kind: 'session' })}>
+            <span className="grow">
+              <b>{workoutName(pending.plan.id)}</b>
+              <small>
+                {pending.finishedOn && pretty(pending.finishedOn) + ' · '}
+                {clock(pending.elapsed)} · Feedback pending
+              </small>
+            </span>
+            Give feedback
+          </button>
+        </div>
+      )}
       <ProgramCard report />
       <RecordPreview />
       <WeightTrend />

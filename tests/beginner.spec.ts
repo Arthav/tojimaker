@@ -1,5 +1,7 @@
 import { continueThrough, toProgramLength } from './setup'
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { advance, begin, finish, makePlan, sequence } from '../src/engine'
+import { fresh, storageKey } from '../src/model'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const tap = (p: Page, name: string) => button(p, name).tap()
@@ -12,6 +14,42 @@ async function guided(page: Page) {
   await tap(page, 'Preview plan')
   await tap(page, 'Save my plan')
 }
+
+test('rating Sunday on Tuesday keeps the original workout date and Tuesday’s cardio', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  await page.clock.install({ time: new Date(2026, 11, 27, 12) })
+  await guided(page)
+  await tap(page, 'Start workout')
+  await tap(page, 'Start session')
+  await tap(page, 'Start now')
+  // Finish the warm-up and all five timed exercises, then finish during cooldown.
+  await page.clock.runFor(662_000)
+  await tap(page, 'Finish')
+  await tap(page, 'Close')
+  await tab(page, 'Progress')
+  const pending = page.getByRole('button', { name: /Feedback pending/ })
+  await expect(pending).toContainText('Dec 27')
+  await expect(pending).toBeInViewport({ ratio: 1 })
+  await page.clock.fastForward(2 * 86_400_000)
+  await page.reload()
+  await tab(page, 'Home')
+  await tap(page, 'Give feedback')
+  await tap(page, 'Just right')
+  await tap(page, 'Save feedback')
+  await expect(page.getByText('+100 XP', { exact: true })).toBeVisible()
+  await expect.soft(page.getByRole('dialog')).toContainText('Cardio Rush')
+  await tap(page, 'Done')
+  await page.reload()
+  await expect.soft(page.locator('h1')).toHaveText('Cardio Rush')
+  await tab(page, 'Progress')
+  await expect(page.locator('summary').filter({ hasText: 'Full Body Ignition' })).toContainText(
+    'Dec 27, 2026',
+  )
+  await expect(page.locator('.stats .weight strong')).toHaveText('1')
+  await expect(pending).toHaveCount(0)
+})
 
 test('exercise and workout search accept spaces, hyphens and plurals', async ({ page }) => {
   await guided(page)

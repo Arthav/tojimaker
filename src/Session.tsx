@@ -10,7 +10,7 @@ import {
   ArrowRight,
 } from 'lucide-react'
 import { moves, workoutName, type Move, type Workout } from './catalog'
-import { clock, pretty } from './dates'
+import { clock, localDay, pretty } from './dates'
 import { advance, begin, makePlan, minutes, sequence, upcoming } from './engine'
 import { equipment, type Active } from './model'
 import { Choices, SheetFrame, useApp } from './ui'
@@ -205,12 +205,18 @@ export function Session({
   const number = main ? ((current - 3) / 2) % 5 : -1
   const total = minutes(state.plan) * 60
   const remaining = stages.slice(state.index + 1).reduce((n, s) => n + s.seconds, state.left)
+  // The timer, Finish and an early stop all share the same local finish date rule.
+  function saveSession(active: Active) {
+    update({
+      active: active.feedback ? { ...active, finishedOn: active.finishedOn ?? localDay() } : active,
+    })
+  }
   const tick = useEffectEvent((seconds: number) => {
     if (state.prepare) {
       const left = state.prepare - seconds
       const ready = { ...state, prepare: Math.max(0, left) }
-      update({ active: left < 0 ? advance(ready, stages, -left) : ready })
-    } else update({ active: advance(state, stages, seconds) })
+      saveSession(left < 0 ? advance(ready, stages, -left) : ready)
+    } else saveSession(advance(state, stages, seconds))
   })
   useEffect(() => {
     if (!running || state.feedback) return
@@ -329,7 +335,7 @@ export function Session({
           </p>
           <button
             className="primary"
-            onClick={() => update({ active: { ...state, feedback: true, endedEarly: true } })}
+            onClick={() => saveSession({ ...state, feedback: true, endedEarly: true })}
           >
             Finish &amp; give feedback
           </button>
@@ -421,7 +427,7 @@ export function Session({
           <button
             className="secondary"
             onClick={() =>
-              update({ active: preparing ? { ...state, prepare: 0 } : advance(state, stages, 0, true) })
+              saveSession(preparing ? { ...state, prepare: 0 } : advance(state, stages, 0, true))
             }
           >
             {preparing

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ChevronRight, Footprints, Medal, Trophy } from 'lucide-react'
 import { moves, workoutName } from './catalog'
 import { clock, pretty, shift, weekday } from './dates'
-import { adaptation, minutes, program, upcoming, weeklyStreak } from './engine'
+import { adaptation, makePlan, minutes, program, scheduledFor, upcoming, weeklyStreak } from './engine'
 import { type Data, type PerformanceEntry } from './model'
 import { Heading, SheetFrame, useApp } from './ui'
 import { EarnedXP } from './Level'
@@ -270,7 +270,14 @@ export function WalkEditor() {
 export function Summary({ day }: { day?: string }) {
   const { data, today, open, go } = useApp()
   const log = (day && data.history.find((l) => l.complete && l.day === day)) || data.history[0]
-  const next = upcoming(data, today)
+  // A late rating leaves today's scheduled workout available.
+  const due = scheduledFor(data, today)
+  const next =
+    log.day < today &&
+    due !== 'flow' &&
+    !data.history.some((entry) => entry.day === today && entry.complete)
+      ? { date: today, plan: makePlan(due, data.profile, data.adjustment) }
+      : upcoming(data, today)
   const count = data.history.filter((l) => l.complete).length
   const streak = weeklyStreak(data.history, today)
   const p = program(data, today)

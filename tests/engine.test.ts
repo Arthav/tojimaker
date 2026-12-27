@@ -235,6 +235,20 @@ test('full work has a separate clock and lighter or swapped sessions never raise
   assert.equal(parsed.history[0].sets?.[0].reps, 8)
 })
 
+test('delayed feedback keeps the session date through backup and awards each date only once', () => {
+  const ended = { ...advance(state, sequence(plan), 1500), finishedOn: day }
+  const restored = schema.parse({ ...seed, active: ended })
+  const tuesday = shift(day, 2)
+  const saved = { ...restored, ...finish(restored, restored.active!, tuesday, 'right', '') }
+  assert.equal(saved.history[0].day, day)
+  assert.equal(weeklyStreak(saved.history, tuesday), 1)
+  assert.equal(experience(saved, tuesday).completed, false)
+  const second = { ...saved, ...finish(saved, ended, tuesday, 'right', '') }
+  assert.equal(experience(second, tuesday).xp, 100)
+  const partial = { ...ended, endedEarly: true }
+  assert.equal(finish(seed, partial, tuesday, 'hard', '').history![0].day, day)
+})
+
 test('legacy sessions survive a reload and false zero-minute completions keep their notes only', () => {
   const old = advance(state, sequence(plan), 365)
   delete old.workSeconds

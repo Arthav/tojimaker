@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Check, Frown, HeartPulse, Meh, Smile, Timer } from 'lucide-react'
 import { moves, workoutName, type Move } from './catalog'
-import { clock } from './dates'
+import { clock, pretty } from './dates'
 import { adaptation, completedWork, finish, prescription } from './engine'
 import { ratings, isHold, type Active, type Rating, type PerformanceEntry } from './model'
 import { feedback } from './sound'
@@ -16,7 +16,8 @@ export function Feedback({ state }: { state: Active }) {
   const [note, setNote] = useState('')
   const icons = { easy: Smile, right: Meh, hard: Frown, pain: HeartPulse }
   const chosen = rating === 'easy' ? undefined : difficult
-  const next = rating && prescription(data, state, today, rating, chosen)
+  const day = state.finishedOn ?? today
+  const next = rating && prescription(data, state, day, rating, chosen)
   const unit = data.profile.unit
   const save = () => {
     if (!rating) return
@@ -48,7 +49,10 @@ export function Feedback({ state }: { state: Active }) {
         <div className="form-body">
           <div className="feedback-summary">
             <Timer size={21} />
-            <b>{workoutName(state.plan.id)}</b>
+            <b>
+              {workoutName(state.plan.id)}
+              {day !== today && ' · ' + pretty(day)}
+            </b>
             <span>{clock(state.elapsed)}</span>
           </div>
           {!completedWork(state) && (
