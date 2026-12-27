@@ -1,6 +1,16 @@
 import { patterns, rotations, standing, workouts, type Move, type Workout } from './catalog'
 import { daysBetween, shift, weekday } from './dates'
-import { levels, type Data, type Plan, type Profile, type Rating, type Active, type Log } from './model'
+import {
+  levels,
+  type Data,
+  type Plan,
+  type Profile,
+  type Rating,
+  type Active,
+  type Log,
+  type PerformanceEntry,
+} from './model'
+import { substitutions } from './coaching'
 
 export function scheduled(p: Profile, day: string): Workout {
   if (!p.days.includes(weekday(day))) return 'flow'
@@ -12,6 +22,11 @@ export function scheduled(p: Profile, day: string): Workout {
   }
   const list = rotations[p.build]
   return list[((index % list.length) + list.length) % list.length]
+}
+
+// A one-day rest choice leaves the user's recurring schedule intact.
+export function scheduledFor(data: Data, day: string): Workout {
+  return data.restDays?.[day] ? 'flow' : scheduled(data.profile, day)
 }
 
 export function makePlan(id: Workout, p: Profile, adjustment: number): Plan {
@@ -44,13 +59,19 @@ export function makePlan(id: Workout, p: Profile, adjustment: number): Plan {
       choices[3]
     const normal = weighted || choices[Math.min(rank, limit)] || choices[0]
     const selected = p.gentle ? (gentleMoves[normal] ?? normal) : normal
-    const move = p.standing ? (standing[selected] ?? selected) : selected
+    const candidate = p.standing ? (standing[selected] ?? selected) : selected
+    const move = p.easier?.includes(candidate) ? substitutions(candidate, p, exercises)[0] : candidate
     // Two patterns can converge after accessibility substitutions. The alternatives
     // all work standing, without weights, deep knee bends or floor transitions.
     const fallback: Move[] = ['posterior', 'hips', 'lateral'].includes(pattern)
       ? ['kick', 'balance', 'lift', 'calf', 'march']
       : ['slide', 'brace', 'reach', 'box', 'squeeze']
-    exercises.push(exercises.includes(move) ? fallback.find((m) => !exercises.includes(m))! : move)
+    exercises.push(
+      exercises.includes(move)
+        ? (fallback.find((m) => !exercises.includes(m) && !p.easier?.includes(m)) ??
+            substitutions(move, p, exercises)[0])
+        : move,
+    )
   }
   const work = recovery ? 20 : Math.max(15, Math.min(45, 25 + base * 5 + adjustment * 5))
   const rounds = recovery ? 1 : (p.minutes - 10) / exercises.length
@@ -80,6 +101,7 @@ export function begin(plan: Plan): Active {
     index: 0,
     left: sequence(plan)[0].seconds,
     elapsed: 0,
+    workSeconds: 0,
     feedback: false,
     endedEarly: false,
   }
@@ -87,21 +109,48 @@ export function begin(plan: Plan): Active {
 export function advance(state: Active, stages: Stage[], ticks: number, next = false): Active {
   if (state.feedback) return state
   let { index, left, elapsed } = state
+  // Older saved sessions have no work counter. Credit elapsed work only if no time was skipped.
+  const passed = stages.slice(0, index)
+  const isWork = (i: number) => i >= 3 && i < stages.length - 1 && stages[i].move !== 'rest'
+  let workSeconds =
+    state.workSeconds ??
+    (elapsed === passed.reduce((n, s) => n + s.seconds, 0) + stages[index].seconds - left
+      ? passed.reduce((n, s, i) => n + (isWork(i) ? s.seconds : 0), 0) +
+        (isWork(index) ? stages[index].seconds - left : 0)
+      : 0)
   if (next) left = 0
   while (ticks >= left) {
+    if (isWork(index)) workSeconds += left
     elapsed += left
     ticks -= left
     if (index === stages.length - 1) {
-      return { ...state, index, elapsed, left: 0, feedback: true }
+      return { ...state, index, elapsed, workSeconds, left: 0, feedback: true }
     }
     left = stages[++index].seconds
   }
-  return { ...state, index, elapsed: elapsed + ticks, left: left - ticks }
+  if (isWork(index)) workSeconds += ticks
+  return { ...state, index, elapsed: elapsed + ticks, workSeconds, left: left - ticks }
+}
+export function completedWork(active: Active) {
+  const { plan, workSeconds, elapsed } = active
+  const required = plan.work * plan.rounds * plan.exercises.length
+  return (
+    active.feedback &&
+    !active.endedEarly &&
+    elapsed >= required &&
+    (workSeconds === undefined ? elapsed >= minutes(plan) * 60 : workSeconds >= required)
+  )
 }
 export function nextAdjustment(current: number, rating: Rating, active: Active) {
   if (rating === 'pain') return -2
   if (rating === 'hard') return Math.max(-2, current - 1)
-  if (rating === 'easy' && !active.endedEarly && active.plan.id !== 'flow')
+  if (
+    rating === 'easy' &&
+    completedWork(active) &&
+    !active.lighter &&
+    !active.swaps?.length &&
+    active.plan.id !== 'flow'
+  )
     return Math.min(2, current + 1)
   return current
 }
@@ -111,18 +160,98 @@ export function finish(
   day: string,
   rating: Rating,
   note: string,
+  difficult?: Move,
+  sets?: PerformanceEntry[],
 ): Partial<Data> {
-  const adjustment = nextAdjustment(data.adjustment, rating, active)
+  const adjustment = prescription(data, active, day, rating, difficult)
   const log: Log = {
     day,
     plan: active.plan,
     rating,
     seconds: active.elapsed,
     note: note.trim(),
-    complete: !active.endedEarly && rating !== 'pain',
+    complete: completedWork(active) && rating !== 'pain',
+    workSeconds: active.workSeconds,
+    difficult,
+    sets,
+    lighter: active.lighter,
+    swapped: !!active.swaps?.length,
     adjustment,
   }
-  return { adjustment, history: [log, ...data.history], hold: rating === 'pain', active: null }
+  const profile = difficult
+    ? { ...data.profile, easier: Array.from(new Set([...(data.profile.easier ?? []), difficult])) }
+    : data.profile
+  return {
+    profile,
+    adjustment,
+    history: [log, ...data.history],
+    hold: rating === 'pain' || data.hold,
+    active: null,
+  }
+}
+
+// Progress is earned on distinct training days. Missing a week never raises intensity.
+export function program(data: Data, today: string) {
+  const p = data.profile
+  const start = p.started ?? p.anchor
+  const weeks = p.weeks ?? 4
+  const days = p.days.length
+  const dates = new Set(
+    data.history
+      .filter(
+        (l) =>
+          l.day >= start &&
+          l.day <= today &&
+          l.complete &&
+          l.plan.id !== 'flow' &&
+          l.plan.build === p.build,
+      )
+      .map((l) => l.day),
+  )
+  const total = weeks * days
+  const done = Math.min(total, dates.size)
+  const week = Math.min(weeks, Math.floor(done / days) + 1)
+  const phase = Math.floor(((week - 1) * 4) / weeks)
+  const [title, focus] = [
+    ['Learn the moves', 'Practice each movement slowly. Try a lighter option when needed.'],
+    ['Build consistency', 'Keep a steady pace. Log a comfortable set to compare next time.'],
+    ['Build endurance', 'Keep the same form through the last round. Pause when needed.'],
+    ['Review your progress', 'Compare your first and latest sets. Finish at a pace you can repeat.'],
+  ][phase]
+  return { week, weeks, days, phase, title, focus, total, done, dates, finished: done === total }
+}
+export function prescription(data: Data, active: Active, day: string, rating: Rating, difficult?: Move) {
+  const base = nextAdjustment(data.adjustment, rating, active)
+  if (difficult || active.lighter || active.plan.build !== data.profile.build)
+    return Math.min(data.adjustment, base)
+  if (rating !== 'right' || !completedWork(active) || active.swaps?.length || active.plan.id === 'flow')
+    return base
+  const p = program(data, day)
+  const block = p.total / 4
+  const start = data.profile.started ?? data.profile.anchor
+  const prior = data.history
+    .filter(
+      (l) =>
+        l.day >= start && l.day <= day && l.plan.build === data.profile.build && l.plan.id !== 'flow',
+    )
+    .slice(0, block - 1)
+  const ready = prior.every(
+    (l) =>
+      l.complete &&
+      !l.difficult &&
+      !l.swapped &&
+      !l.lighter &&
+      (l.rating === 'right' || l.rating === 'easy'),
+  )
+  if (ready && !p.dates.has(day) && (p.done + 1 === block || p.done + 1 === 2 * block))
+    return Math.min(2, base + 1)
+  return base
+}
+export function upcoming(data: Data, today: string) {
+  const date = Array.from({ length: 7 }, (_, i) => shift(today, i + 1)).find((day) =>
+    data.profile.days.includes(weekday(day)),
+  )!
+  return { date, plan: makePlan(scheduled(data.profile, date), data.profile, data.adjustment) }
 }
 export const recoveryMessage =
   'Stop training if you feel pain or unwell. Seek medical advice before returning if you have symptoms, an injury or concerns.'

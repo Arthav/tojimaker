@@ -1,115 +1,229 @@
 import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import {
-  Check,
   ChevronRight,
   CircleStop,
-  Frown,
-  HeartPulse,
-  Meh,
   Pause,
   Play,
-  Smile,
-  Timer,
+  Repeat2,
+  Volume2,
+  Vibrate,
+  ArrowRight,
 } from 'lucide-react'
-import { moves, workoutName } from './catalog'
-import { clock } from './dates'
-import { adaptation, advance, finish, nextAdjustment, sequence } from './engine'
-import { ratings, type Active, type Rating } from './model'
-import { SheetFrame, useApp } from './ui'
+import { moves, workoutName, type Move, type Workout } from './catalog'
+import { clock, pretty } from './dates'
+import { advance, begin, makePlan, minutes, sequence, upcoming } from './engine'
+import { equipment, type Active } from './model'
+import { Choices, SheetFrame, useApp } from './ui'
+import { coaching, substitutions } from './coaching'
+import { Feedback } from './Feedback'
+import { Film, Guide } from './Guide'
+import { Safety } from './Settings'
 
-function Feedback({ state }: { state: Active }) {
-  const { data, update, today, open, toast } = useApp()
-  const [rating, setRating] = useState<Rating>()
-  const [note, setNote] = useState('')
-  const icons = { easy: Smile, right: Meh, hard: Frown, pain: HeartPulse }
-  const response =
-    rating && adaptation(data.profile, nextAdjustment(data.adjustment, rating, state), rating)
-  function save() {
-    if (!rating) return
-    update(finish(data, state, today, rating, note))
+type Cues = { voice: boolean; vibrate: boolean }
+const silent = { voice: false, vibrate: false }
+const canSpeak = () =>
+  typeof speechSynthesis !== 'undefined' && typeof SpeechSynthesisUtterance !== 'undefined'
+const canBuzz = () => typeof navigator.vibrate === 'function'
+function CueControls({ settings, change }: { settings: Cues; change: (c: Cues) => void }) {
+  if (!canSpeak() && !canBuzz()) return null
+  return (
+    <div className="cue-options">
+      {canSpeak() && (
+        <button
+          aria-pressed={settings.voice}
+          onClick={() => change({ ...settings, voice: !settings.voice })}
+        >
+          <Volume2 size={17} />
+          Voice {settings.voice ? 'on' : 'off'}
+        </button>
+      )}
+      {canBuzz() && (
+        <button
+          aria-pressed={settings.vibrate}
+          onClick={() => change({ ...settings, vibrate: !settings.vibrate })}
+        >
+          <Vibrate size={17} />
+          Vibration {settings.vibrate ? 'on' : 'off'}
+        </button>
+      )}
+    </div>
+  )
+}
+export function Ready({ id, restDay }: { id: Workout; restDay?: boolean }) {
+  const { data, today, open, start, update, toast } = useApp()
+  const [pace, setPace] = useState<'Planned' | 'Lighter' | 'Rest'>('Planned')
+  const lighter = pace === 'Lighter'
+  const [guide, setGuide] = useState<Move>()
+  const [safety, showSafety] = useState(false)
+  const [settings, change] = useState(silent)
+  const plan = makePlan(
+    id,
+    lighter ? { ...data.profile, level: 'Beginner', dumbbells: false } : data.profile,
+    lighter ? Math.min(-1, data.adjustment) : data.adjustment,
+  )
+  const limits = [
+    data.profile.standing && 'Standing only',
+    data.profile.gentle && 'No squats or lunges',
+    data.profile.upper < 2 && ['Wall push-ups', 'Knee push-ups'][data.profile.upper],
+    !data.profile.gentle && data.profile.lower < 2 && ['Chair stands', 'Squats'][data.profile.lower],
+  ].filter(Boolean)
+  if (safety) return <Safety back={() => showSafety(false)} />
+  const next = upcoming(data, today)
+  if (guide) return <Guide move={guide} back={() => setGuide(undefined)} />
+  if (data.hold || data.active)
+    return (
+      <SheetFrame title="Plan updated">
+        <div className="form-body">
+          <button className="primary" onClick={() => start(id)}>
+            {data.hold ? 'Review plan' : 'Resume workout'}
+          </button>
+        </div>
+      </SheetFrame>
+    )
+  const launch = () => {
+    const restDays = { ...data.restDays }
+    delete restDays[today]
+    update({ active: { ...begin(plan), prepare: 5, lighter }, restDays })
+    open({ kind: 'session', settings, launch: true })
+  }
+  const takeRest = () => {
+    if (!data.history.some((log) => log.day === today && log.complete))
+      update({ restDays: { ...data.restDays, [today]: true } })
     open(null)
-    toast(rating === 'pain' ? 'Session logged · Plan on hold' : 'Session logged · ' + response)
+    toast('Next training day · ' + pretty(next.date))
   }
   return (
-    <SheetFrame title="Session feedback">
-      <div className="form-body">
-        <div className="feedback-summary">
-          <Timer size={21} />
-          <b>{workoutName(state.plan.id)}</b>
-          <span>{clock(state.elapsed)}</span>
-        </div>
-        <div className="stack">
-          <h3>How did that feel?</h3>
-          <div className="ratings">
-            {(Object.keys(ratings) as Rating[]).map((key) => {
-              const Icon = icons[key]
-              return (
-                <button key={key} aria-pressed={rating === key} onClick={() => setRating(key)}>
-                  <Icon size={21} />
-                  {ratings[key]}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-        {response && (
-          <p className="notice" role="status">
-            {response}
+    <SheetFrame title={restDay ? 'Today is a rest day' : 'Before you start'}>
+      <div className="form-body ready">
+        {id === 'flow' && (
+          <p className="notice">
+            Recovery is optional. You can take today off. Your next training day is {pretty(next.date)}.
           </p>
         )}
-        <label className="field">
-          Session notes <small>Optional</small>
-          <textarea
-            value={note}
-            rows={3}
-            maxLength={500}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="What went well? What felt difficult?"
-          />
-        </label>
-        {state.endedEarly && <p>This will be saved as a partial session.</p>}
-      </div>
-      <div className="sheet-foot">
-        <button className="primary" disabled={!rating} onClick={save}>
-          <Check size={19} />
-          Save feedback
+        <div className="stack">
+          <span className="over">
+            {minutes(plan)} min · {plan.rounds} {plan.rounds === 1 ? 'round' : 'rounds'} · {plan.work}s
+            work / {60 - plan.work}s rest
+          </span>
+          <h3 className="display">{workoutName(id)}</h3>
+          <b>{equipment(plan.exercises)}</b>
+          <div className="plan-line">
+            <p>{limits.length ? limits.join(' · ') : 'No movement limits'}</p>
+            <button className="link" onClick={() => open({ kind: 'profile', start: id })}>
+              Edit plan
+            </button>
+          </div>
+        </div>
+        <div className="notice readiness">
+          For adults. Check your space and supports. Stop if you feel pain or unwell.
+          <details>
+            <summary>When to get advice</summary>Check with a healthcare professional before training if
+            you have symptoms, an injury or health concerns, are pregnant or recently gave birth.
+          </details>
+        </div>
+        {id !== 'flow' && (
+          <div className="stack">
+            <h3>Today’s pace</h3>
+            <Choices
+              label="Today’s pace"
+              items={['Planned', 'Lighter', 'Rest'] as const}
+              value={pace}
+              change={setPace}
+            />
+            {lighter && (
+              <p>Beginner moves without weights. This won’t raise your next workout’s pace.</p>
+            )}
+            {pace === 'Rest' && <p>Take today off. Your next training day is {pretty(next.date)}.</p>}
+          </div>
+        )}
+        {pace !== 'Rest' && (
+          <>
+            <CueControls settings={settings} change={change} />
+            <div className="stack">
+              <h3>Practice before the timer</h3>
+              <div className="practice-list">
+                {(['march', 'prep', 'warm', ...plan.exercises, 'cool'] as Move[]).map((key, i) => (
+                  <button key={i} onClick={() => setGuide(key)}>
+                    <img src={'/demos/' + key + '.webp'} alt="" />
+                    <span>{moves[key][0]}</span>
+                    <small>{i < 3 ? 'Warm-up' : i === 8 ? 'Cool down' : 'Main ' + (i - 2)}</small>
+                    <Play size={14} />
+                  </button>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
+        <button className="link" onClick={() => showSafety(true)}>
+          Training safety
+          <ChevronRight size={16} />
         </button>
+      </div>
+      <div className="sheet-foot launch">
+        {id === 'flow' && (
+          <button className="primary" onClick={takeRest}>
+            Keep rest day
+          </button>
+        )}
+        {pace === 'Rest' ? (
+          <button className="primary" onClick={takeRest}>
+            Take rest day
+          </button>
+        ) : (
+          <button className={id === 'flow' ? 'secondary' : 'primary'} onClick={launch}>
+            <Play size={17} />
+            {id === 'flow' ? 'Start 15 min recovery' : 'Start session'}
+          </button>
+        )}
       </div>
     </SheetFrame>
   )
 }
 
-export function Session({ state }: { state: Active }) {
-  const { open, update, toast } = useApp()
-  const [running, setRunning] = useState(state.index === 0 && state.elapsed === 0)
-  const [stopping, setStopping] = useState(false)
+export function Session({
+  state,
+  settings = silent,
+  launch = false,
+}: {
+  state: Active
+  settings?: Cues
+  launch?: boolean
+}) {
+  const { open, update, toast, data } = useApp()
+  const [running, setRunning] = useState(launch)
+  const [mode, setMode] = useState<'session' | 'stop' | 'practice' | 'swap'>('session')
+  const [cues, change] = useState(settings)
   const stages = useMemo(() => sequence(state.plan), [state.plan])
   const stage = stages[state.index]
-  const next = stages.slice(state.index + 1).find((s) => s.move !== 'rest')
-  const [name, cue] =
-    stage.move === 'rest'
-      ? ['Rest', 'Catch your breath. Set up for the next move and pause for longer if needed.']
-      : moves[stage.move]
+  const preparing = !!state.prepare
+  const rest = stage.move === 'rest'
+  const current = rest ? state.index + 1 : state.index
+  const move = stages[current].move as Move
+  const title = moves[move][0]
+  const next = stages[state.index + 1]
+  const main = current >= 3 && current < stages.length - 1
+  const number = main ? ((current - 3) / 2) % 5 : -1
+  const total = minutes(state.plan) * 60
+  const remaining = stages.slice(state.index + 1).reduce((n, s) => n + s.seconds, state.left)
   const tick = useEffectEvent((seconds: number) => {
-    update({ active: advance(state, stages, seconds) })
+    if (state.prepare) {
+      const left = state.prepare - seconds
+      const ready = { ...state, prepare: Math.max(0, left) }
+      update({ active: left < 0 ? advance(ready, stages, -left) : ready })
+    } else update({ active: advance(state, stages, seconds) })
   })
   useEffect(() => {
     if (!running || state.feedback) return
-    // A phone locking mid-set would hide the timer. Stay awake only while it runs.
     let lock: WakeLockSentinel | undefined
     let stopped = false
-    if (navigator.wakeLock && !document.hidden) {
+    if (navigator.wakeLock && !document.hidden)
       void navigator.wakeLock
         .request('screen')
         .then((result) => {
           if (stopped) void result.release()
           else lock = result
         })
-        .catch(() => {
-          /* Power saving mode may block this optional capability. */
-        })
-    }
-    // Use elapsed time instead of counting callbacks. Hidden tabs never complete a session.
+        .catch(() => {})
     let stamp = performance.now()
     const timer = window.setInterval(() => {
       const diff = Math.floor((performance.now() - stamp) / 1000)
@@ -132,25 +246,90 @@ export function Session({ state }: { state: Active }) {
       document.removeEventListener('visibilitychange', suspend)
     }
   }, [running, state.feedback])
+  useEffect(() => {
+    if (!running || state.feedback || document.hidden) return
+    if (cues.vibrate && canBuzz()) navigator.vibrate(rest ? [60, 80, 60] : 100)
+    if (!cues.voice || !canSpeak()) return
+    // These are fixed form cues. Never pass profile data, ratings or notes to speech services.
+    const text = preparing
+      ? 'Get ready for ' + title
+      : rest
+        ? 'Rest. Up next, ' + title
+        : title + '. ' + coaching[move][0]
+    const utterance = new SpeechSynthesisUtterance(text)
+    utterance.lang = 'en-US'
+    const local = speechSynthesis.getVoices().find((v) => v.localService && v.lang.startsWith('en'))
+    if (local) utterance.voice = local
+    speechSynthesis.speak(utterance)
+    return () => speechSynthesis.cancel()
+  }, [running, state.feedback, cues.voice, cues.vibrate, state.index, preparing, title, move, rest])
   if (state.feedback) return <Feedback state={state} />
   function leave() {
     setRunning(false)
     open(null)
     toast('Workout paused · Resume from Home')
   }
-  if (stopping)
+  function show(nextMode: typeof mode) {
+    setRunning(false)
+    setMode(nextMode)
+  }
+  const back = () => setMode('session')
+  const swap = (replacement: Move) => {
+    const exercises = state.plan.exercises.slice()
+    exercises[number] = replacement
+    const swaps = [...(state.swaps ?? []), move].slice(-5)
+    update({ active: { ...state, plan: { ...state.plan, exercises }, swaps } })
+    back()
+  }
+  const alternatives = main && (mode === 'practice' || mode === 'swap') && (
+    <div className="stack">
+      <h3>Swap for the rest of this session</h3>
+      <div className="list">
+        {substitutions(move, data.profile, state.plan.exercises)
+          .slice(0, 3)
+          .map((m) => (
+            <button key={m} className="option drill" onClick={() => swap(m)}>
+              <img src={'/demos/' + m + '.webp'} alt="" />
+              <span>
+                {moves[m][0]}
+                <small>{equipment([m])}</small>
+              </span>
+              <Repeat2 size={17} />
+            </button>
+          ))}
+      </div>
+    </div>
+  )
+  if (mode === 'swap')
     return (
-      <SheetFrame title="End workout?" onClose={() => setStopping(false)}>
+      <SheetFrame title={'Swap ' + title} onClose={back}>
+        <div className="form-body">
+          <p>Timer paused. Pick a replacement, then practice or resume when ready.</p>
+          {alternatives}
+        </div>
+        <div className="sheet-foot">
+          <button className="secondary" onClick={back}>
+            Keep {title}
+          </button>
+        </div>
+      </SheetFrame>
+    )
+  if (mode === 'practice')
+    return (
+      <Guide key={move} move={move} back={back}>
+        {alternatives}
+      </Guide>
+    )
+  if (mode === 'stop')
+    return (
+      <SheetFrame title="End workout?" onClose={back}>
         <div className="form-body">
           <p>
             Stop if you feel pain or unwell. A partial session can still help adjust your next workout.
           </p>
           <button
             className="primary"
-            onClick={() => {
-              update({ active: { ...state, feedback: true, endedEarly: true } })
-              setStopping(false)
-            }}
+            onClick={() => update({ active: { ...state, feedback: true, endedEarly: true } })}
           >
             Finish &amp; give feedback
           </button>
@@ -170,47 +349,63 @@ export function Session({ state }: { state: Active }) {
         </div>
       </SheetFrame>
     )
+  const label = preparing
+    ? 'Get ready'
+    : rest
+      ? 'Rest · Up next'
+      : stage.label + (main ? ' · ' + (number + 1) + '/5' : '')
+  const preview = next?.move === 'rest' ? stages[state.index + 2] : next
   return (
     <SheetFrame title={workoutName(state.plan.id)} onClose={leave}>
-      <div className="player">
-        <progress
-          aria-label="Workout progress"
-          max={stages.length}
-          value={state.index + (1 - state.left / stage.seconds)}
-        />
-        <div className="eyebrow">{stage.label}</div>
-        <h3 className="display" aria-live="polite">
-          {name}
-        </h3>
-        <div className={'countdown' + (stage.move === 'rest' ? ' resting' : '')}>
-          <svg viewBox="0 0 200 200" aria-hidden="true">
-            <circle cx="100" cy="100" r="93" />
-            <circle
-              cx="100"
-              cy="100"
-              r="93"
-              pathLength="100"
-              strokeDasharray="100"
-              strokeDashoffset={100 - (state.left / stage.seconds) * 100}
-            />
-          </svg>
-          <strong role="timer">{clock(state.left)}</strong>
-          <small>{running ? 'Remaining' : 'Paused'}</small>
+      <div className={'studio' + (rest ? ' resting' : '')}>
+        <progress value={total - remaining} max={total} aria-label="Workout progress" />
+        <div className="clock-row">
+          <div>
+            <div className="over" aria-live="polite">
+              {label}
+            </div>
+            <h3 className="display" aria-live="polite">
+              {title}
+            </h3>
+          </div>
+          <div className="digits">
+            <strong role="timer">{clock(state.prepare || state.left)}</strong>
+            <small>
+              {!running ? 'Paused' : preparing ? 'Starts in' : rest ? 'Rest left' : 'Remaining'}
+            </small>
+          </div>
         </div>
-        <p>{cue}</p>
-        <div className="up-next">
-          {next && next.move !== 'rest' ? (
-            <>
-              Up next <b>{moves[next.move][0]}</b>
-            </>
-          ) : (
-            'Finish at an easy pace'
+        <Film move={move} key={move} expand={() => show('practice')} />
+        <p className="quick-cue">{coaching[move][0]}</p>
+        <div className="studio-line">
+          <button onClick={() => show('practice')}>
+            Form tips
+            <ArrowRight size={15} />
+          </button>
+          {main && (
+            <button onClick={() => show('swap')}>
+              <Repeat2 size={16} />
+              Swap
+            </button>
           )}
+          <small>{clock(remaining)} left</small>
         </div>
+        {!running && <CueControls settings={cues} change={change} />}
+        {running && (
+          <p className="next-action">
+            {preparing
+              ? 'Follow at your own pace. Pause to practice.'
+              : rest
+                ? 'Rest and watch the next move.'
+                : preview && preview.move !== 'rest'
+                  ? (next?.move === 'rest' ? 'Rest · Then ' : 'Next · ') + moves[preview.move][0]
+                  : 'Finish at an easy pace.'}
+          </p>
+        )}
       </div>
       <div className="sheet-foot player-foot">
         <div className="pair">
-          <button className="secondary" onClick={() => setRunning((r) => !r)}>
+          <button className="primary" onClick={() => setRunning((r) => !r)}>
             {running ? (
               <>
                 <Pause size={17} fill="currentColor" />
@@ -224,20 +419,24 @@ export function Session({ state }: { state: Active }) {
             )}
           </button>
           <button
-            className="primary"
-            onClick={() => update({ active: advance(state, stages, 0, true) })}
+            className="secondary"
+            onClick={() =>
+              update({ active: preparing ? { ...state, prepare: 0 } : advance(state, stages, 0, true) })
+            }
           >
-            {next ? (stage.move === 'rest' ? 'Skip rest' : 'Done') : 'Finish'}
-            <ChevronRight size={18} />
+            {preparing
+              ? 'Start now'
+              : !next
+                ? 'Finish'
+                : rest
+                  ? 'Skip rest'
+                  : main
+                    ? 'Skip move'
+                    : 'Skip'}
+            <ChevronRight size={16} />
           </button>
         </div>
-        <button
-          className="link center"
-          onClick={() => {
-            setRunning(false)
-            setStopping(true)
-          }}
-        >
+        <button className="link center" onClick={() => show('stop')}>
           <CircleStop size={17} />
           End workout
         </button>

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { ChevronRight, Download, ExternalLink, HeartPulse, Trash2, Upload } from 'lucide-react'
 import { workoutName } from './catalog'
-import { adaptation, makePlan, minutes, recoveryMessage, scheduled } from './engine'
+import { adaptation, makePlan, minutes, recoveryMessage, scheduledFor } from './engine'
 import { fresh, schema, type Data } from './model'
 import { AdjustPlanButton, ProfileSummary } from './Profile'
 import { SheetFrame, useApp } from './ui'
@@ -39,6 +39,7 @@ export function Settings({ replace }: { replace: (data: Data) => boolean }) {
                 {pending.history.length} sessions · {pending.meals.length} meals ·{' '}
                 {Object.keys(pending.weights).length} weigh-ins · {Object.keys(pending.water).length}{' '}
                 days of water logs · {pending.saved.length} saved workouts
+                {' · ' + Object.keys(pending.walks ?? {}).length + ' walking days'}
                 {pending.active && ' · 1 unfinished workout'}
               </p>
             )}
@@ -135,9 +136,9 @@ export function Settings({ replace }: { replace: (data: Data) => boolean }) {
   )
 }
 
-export function Safety() {
+export function Safety({ back }: { back?: () => void }) {
   return (
-    <SheetFrame title="Training safety">
+    <SheetFrame title="Training safety" onBack={back} onClose={back}>
       <div className="form-body">
         <h3>General fitness for adults</h3>
         <p>
@@ -201,7 +202,7 @@ export function Hold() {
 }
 export function Alerts() {
   const { data, today, open, go } = useApp()
-  const id = data.active?.plan.id ?? scheduled(data.profile, today)
+  const id = data.active?.plan.id ?? scheduledFor(data, today)
   const done = data.history.some((log) => log.day === today && log.complete)
   return (
     <SheetFrame title="Training updates">

@@ -13,10 +13,12 @@ import {
 } from 'lucide-react'
 import { banner, buildKeys, builds, portrait, workoutName, workouts, type Workout } from './catalog'
 import { formatWeight, latestWeight } from './model'
-import { makePlan, mealTotals, scheduled } from './engine'
+import { makePlan, mealTotals, scheduledFor } from './engine'
 import { pretty } from './dates'
 import { Heading, Meta, useApp } from './ui'
 import { Week } from './Workouts'
+import { ProgramCard } from './Program'
+import { LearnButton } from './Guide'
 
 function Hero({ items }: { items: Workout[] }) {
   const {
@@ -27,10 +29,10 @@ function Hero({ items }: { items: Workout[] }) {
   } = useApp()
   const [index, setIndex] = useState(0)
   const x = useRef(0)
+  const completed = history.find((log) => log.day === today && log.complete)
   const id = active?.plan.id ?? items[index]
   const routine = workouts[id]
-  const plan = active?.plan ?? makePlan(id, profile, adjustment)
-  const completed = history.some((log) => log.day === today && log.complete)
+  const plan = active?.plan ?? (!index && completed ? completed.plan : makePlan(id, profile, adjustment))
   const next = (delta: number) => setIndex((i) => (i + delta + items.length) % items.length)
   const label = active?.feedback
     ? 'Feedback pending'
@@ -68,8 +70,17 @@ function Hero({ items }: { items: Workout[] }) {
         </h1>
         <Meta plan={plan} />
         <div className="hero-actions">
-          <button className="primary" onClick={() => start(id)}>
-            <Play size={18} fill="currentColor" />
+          <button
+            className="primary"
+            onClick={() =>
+              completed && !index && !active && !hold ? open({ kind: 'summary', day: today }) : start(id)
+            }
+          >
+            {completed && !index && !active && !hold ? (
+              <Check size={18} />
+            ) : (
+              <Play size={18} fill="currentColor" />
+            )}
             {active?.feedback
               ? 'Give feedback'
               : active
@@ -77,8 +88,10 @@ function Hero({ items }: { items: Workout[] }) {
                 : hold
                   ? 'Review plan'
                   : completed && !index
-                    ? 'Train again'
-                    : 'Start workout'}
+                    ? 'View summary'
+                    : id === 'flow'
+                      ? 'Optional recovery'
+                      : 'Start workout'}
           </button>
           <button className="secondary" onClick={() => open({ kind: 'workout', id })}>
             View details
@@ -145,7 +158,7 @@ function Targets() {
                   open({ kind: 'profile' })
                   return
                 }
-                update({ profile: { ...profile, build: key, anchor: today } })
+                update({ profile: { ...profile, build: key, anchor: today, started: today } })
                 toast(
                   builds[key].name +
                     (active ? ' build applies after this session' : ' build selected · Plan updated'),
@@ -233,16 +246,18 @@ function CheckIn() {
 export default function Home() {
   const { data, today } = useApp()
   const complete = data.history.find((log) => log.day === today && log.complete)
-  const first = complete?.plan.id ?? scheduled(data.profile, today)
+  const first = complete?.plan.id ?? scheduledFor(data, today)
   const items = Array.from(new Set<Workout>([first, 'ignition', 'rush', 'forge'])).slice(0, 3)
   return (
     <>
       <Hero key={items.join('-') + data.profile.build} items={items} />
       <div className="dashboard">
         <Targets />
+        <LearnButton />
         <CheckIn />
       </div>
       <Week />
+      <ProgramCard />
     </>
   )
 }

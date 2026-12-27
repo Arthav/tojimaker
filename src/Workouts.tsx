@@ -3,7 +3,6 @@ import {
   Bookmark,
   CalendarDays,
   Check,
-  ChevronDown,
   ChevronRight,
   Coffee,
   Dumbbell,
@@ -11,11 +10,12 @@ import {
   Search,
   SlidersHorizontal,
 } from 'lucide-react'
-import { banner, moves, workouts, workoutKeys, workoutName, type Workout } from './catalog'
+import { banner, moves, workouts, workoutKeys, workoutName, type Workout, type Move } from './catalog'
 import { pretty, shift } from './dates'
-import { makePlan, minutes, scheduled } from './engine'
+import { makePlan, minutes, scheduledFor } from './engine'
 import { equipment } from './model'
 import { Heading, Meta, SheetFrame, TextLink, useApp } from './ui'
+import { Guide, LearnButton } from './Guide'
 
 export function Week({ edit = false }: { edit?: boolean }) {
   const { data, today, go, open } = useApp()
@@ -40,7 +40,7 @@ export function Week({ edit = false }: { edit?: boolean }) {
         {Array.from({ length: 7 }, (_, i) => {
           const date = shift(today, i + offset)
           const completed = data.history.find((log) => log.day === date && log.complete)
-          const id = completed?.plan.id ?? scheduled(data.profile, date)
+          const id = completed?.plan.id ?? scheduledFor(data, date)
           const rest = id === 'flow' && !completed
           const Icon = completed ? Check : rest ? Coffee : Dumbbell
           return (
@@ -125,6 +125,7 @@ export function Workouts() {
   return (
     <>
       <Week edit />
+      <LearnButton />
       <section>
         <Heading
           action={
@@ -179,22 +180,12 @@ export function Workouts() {
 }
 
 export function Details({ id }: { id: Workout }) {
+  const [watch, setWatch] = useState<Move>()
   const { data, start, open } = useApp()
   const current = data.active?.plan.id === id
   const plan = current ? data.active!.plan : makePlan(id, data.profile, data.adjustment)
-  const list = [
-    {
-      label: 'Warm-up',
-      extra: '6 min',
-      cue: 'March gently for 3 minutes, then spend 90 seconds each on heel taps with shoulder rolls and step & reach.',
-    },
-    ...plan.exercises.map((key) => ({
-      label: moves[key][0],
-      extra: plan.work + 's',
-      cue: moves[key][1],
-    })),
-    { label: 'Cool down', extra: '4 min', cue: moves.cool[1] },
-  ]
+  if (watch) return <Guide move={watch} back={() => setWatch(undefined)} />
+  const list: Move[] = ['march', 'prep', 'warm', ...plan.exercises, 'cool']
   return (
     <SheetFrame title="Workout details">
       <div className="form-body">
@@ -221,18 +212,24 @@ export function Details({ id }: { id: Workout }) {
             {plan.rounds} {plan.rounds === 1 ? 'round' : 'rounds'} · {plan.work}s work / {60 - plan.work}
             s rest
           </h3>
-          <p>Warm up once, repeat the five moves, then cool down. Tap a move for form cues.</p>
+          <p>Warm up once, repeat the five main moves, then cool down. Tap any move to practice.</p>
         </div>
         <div className="list">
-          {list.map(({ label, extra, cue }, i) => (
-            <details key={i}>
-              <summary>
-                <b>{label}</b>
-                <small>{extra}</small>
-                <ChevronDown size={17} />
-              </summary>
-              <p>{cue}</p>
-            </details>
+          {list.map((move, i) => (
+            <button className="option drill" key={i} onClick={() => setWatch(move)}>
+              <img src={'/demos/' + move + '.webp'} alt="" />
+              <span>
+                {moves[move][0]}
+                <small>
+                  {i < 3
+                    ? 'Warm-up · ' + ['3 min', '90s', '90s'][i]
+                    : i === 8
+                      ? 'Cool down · 4 min'
+                      : 'Main · ' + plan.work + 's'}
+                </small>
+              </span>
+              <Play size={17} />
+            </button>
           ))}
         </div>
         <button className="link" onClick={() => open({ kind: 'safety' })}>

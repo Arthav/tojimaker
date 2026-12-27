@@ -3,19 +3,22 @@ import { createRoot } from 'react-dom/client'
 import { Bell, ChartNoAxesCombined, ChevronDown, Dumbbell, Flame, House, Utensils } from 'lucide-react'
 import { portrait, type Workout } from './catalog'
 import { localDay } from './dates'
-import { begin, makePlan, weeklyStreak } from './engine'
+import { weeklyStreak } from './engine'
 import { readData, saveData, storageKey, type Data } from './model'
 import { AppContext, pages, type Page, type Sheet } from './ui'
 import Home from './Home'
 import { Details, Workouts } from './Workouts'
 import { ProfileEditor } from './Profile'
-import { Session } from './Session'
+import { Session, Ready } from './Session'
+import { ProgramSheet, WalkEditor, Summary } from './Program'
+import { MovementLibrary } from './Guide'
 import { MealLog, Nutrition, WaterLog, WeightLog } from './Journal'
 import Progress, { Streak } from './Progress'
 import { Alerts, Hold, Safety, Settings } from './Settings'
 import './styles.css'
 import './features.css'
 import './mobile.css'
+import './coach.css'
 
 const icons = [House, Dumbbell, Utensils, ChartNoAxesCombined]
 const currentPage = () => pages.find((page) => location.hash === '#' + page.toLowerCase()) ?? 'Home'
@@ -48,7 +51,8 @@ function App() {
         open({ kind: 'profile', start: id })
         return
       }
-      update({ active: begin(makePlan(id, profile, data.adjustment)) })
+      open({ kind: 'ready', id })
+      return
     }
     open({ kind: 'session' })
   }
@@ -189,7 +193,14 @@ function App() {
           }}
         />
       )}
-      {sheet?.kind === 'session' && data.active && <Session state={data.active} />}
+      {sheet?.kind === 'session' && data.active && (
+        <Session state={data.active} launch={sheet.launch} settings={sheet.settings} />
+      )}
+      {sheet?.kind === 'ready' && <Ready id={sheet.id} restDay={sheet.restDay} />}
+      {sheet?.kind === 'learn' && <MovementLibrary />}
+      {sheet?.kind === 'program' && <ProgramSheet />}
+      {sheet?.kind === 'walk' && <WalkEditor />}
+      {sheet?.kind === 'summary' && data.history.length > 0 && <Summary day={sheet.day} />}
       {sheet?.kind === 'weight' && <WeightLog day={sheet.day} />}
       {sheet?.kind === 'meal' && <MealLog day={sheet.day} entry={sheet.entry} />}
       {sheet?.kind === 'water' && <WaterLog day={sheet.day} />}

@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { buildKeys, moves, rotations, standing, workoutKeys } from '../src/catalog'
 import { daysBetween, shift, weekday } from '../src/dates'
+import { coaching, movementGroups, substitutions } from '../src/coaching'
 import {
   adaptation,
   advance,
@@ -11,6 +12,7 @@ import {
   mealTotals,
   minutes,
   nextAdjustment,
+  program,
   scheduled,
   sequence,
   weeklyStreak,
@@ -33,6 +35,106 @@ const seed = fresh(day)
 const profile = seed.profile
 const plan = makePlan('ignition', profile, 0)
 const state = begin(plan)
+
+test('all 35 demos have cues, unique library entries and alternatives respecting limits', () => {
+  const listed = Object.values(movementGroups).flat()
+  assert.equal(listed.length, 35)
+  assert.deepEqual(listed.slice().sort(), Object.keys(moves).sort())
+  const restricted = { ...profile, standing: true, gentle: true, upper: 0 as const, lower: 0 as const }
+  for (const m of listed) {
+    assert.ok(coaching[m][0] && coaching[m][1])
+    const options = substitutions(m, restricted, plan.exercises)
+    assert.ok(options.length > 0)
+    for (const option of options) {
+      assert.ok(!standing[option] && !['goblet', 'pulse', 'squat', 'sit', 'split'].includes(option))
+      assert.ok(option !== m && !plan.exercises.includes(option))
+    }
+  }
+})
+
+test('full work has a separate clock and lighter or swapped sessions never raise the pace', () => {
+  const full = advance(state, sequence(plan), 1500)
+  assert.equal(full.workSeconds, 375)
+  assert.equal(nextAdjustment(0, 'easy', { ...full, swaps: ['sit'] }), 0)
+  assert.equal(nextAdjustment(0, 'easy', { ...full, lighter: true }), 0)
+  const data = {
+    ...seed,
+    ...finish(seed, full, day, 'hard', 'note', 'sit', [{ move: 'sit', reps: 8, unit: 'kg' }]),
+  }
+  const parsed = schema.parse(data)
+  assert.deepEqual(parsed.profile.easier, ['sit'])
+  assert.ok(!makePlan('ignition', parsed.profile, 0).exercises.includes('sit'))
+  assert.equal(parsed.history[0].sets?.[0].reps, 8)
+})
+
+test('legacy sessions survive a reload and false zero-minute completions keep their notes only', () => {
+  const old = advance(state, sequence(plan), 365)
+  delete old.workSeconds
+  const stored = schema.parse({
+    ...seed,
+    active: old,
+    adjustment: 1,
+    history: [{ day, plan, seconds: 0, rating: 'easy', note: 'preview', complete: true, adjustment: 1 }],
+  })
+  assert.equal(stored.adjustment, 0)
+  assert.equal(stored.history[0].complete, false)
+  assert.equal(stored.history[0].note, 'preview')
+  assert.equal(advance(stored.active!, sequence(plan), 10).workSeconds, 15)
+})
+
+test('program weeks require distinct training days and comfortable blocks to progress', () => {
+  const full = advance(state, sequence(plan), 1500)
+  for (const weeks of [4, 8, 12] as const) {
+    let data: Data = { ...seed, profile: { ...profile, weeks, started: day } }
+    for (const d of [0, 0]) data = { ...data, ...finish(data, full, shift(day, d), 'right', '') }
+    assert.equal(program(data, shift(day, 90)).done, 1)
+    assert.equal(program(data, shift(day, 90)).week, 1)
+    const flow = makePlan('flow', profile, 0)
+    data = {
+      ...data,
+      ...finish(data, advance(begin(flow), sequence(flow), 900), shift(day, 1), 'easy', ''),
+    }
+    assert.equal(program(data, shift(day, 1)).done, 1)
+    const total = weeks * profile.days.length
+    for (let i = 1; i < total; i++) {
+      const d = shift(day, i * 2)
+      data = { ...data, ...finish(data, full, d, 'right', '') }
+      assert.equal(data.adjustment, i + 1 < total / 4 ? 0 : i + 1 < total / 2 ? 1 : 2)
+      assert.equal(program(data, d).finished, i + 1 === total)
+    }
+    assert.equal(program(data, shift(day, 90)).week, weeks)
+  }
+})
+
+test('a lighter day at a phase boundary cannot increase the next interval', () => {
+  const full = advance(state, sequence(plan), 1500)
+  let data: Data = { ...seed, profile: { ...profile, started: day } }
+  for (let i = 0; i < 3; i++)
+    data = { ...data, ...finish(data, { ...full, lighter: i === 0 }, shift(day, i), 'right', '') }
+  assert.equal(data.adjustment, 0)
+})
+
+test('tapping through a paused workout earns no credit, streak or harder intervals', () => {
+  const stages = sequence(plan)
+  let empty = begin(plan)
+  for (const _stage of stages) empty = advance(empty, stages, 0, true)
+  const result = finish(seed, empty, day, 'easy', '')
+  assert.equal(empty.elapsed, 0)
+  assert.equal(result.history![0].complete, false)
+  assert.equal(weeklyStreak(result.history!, day), 0)
+  assert.equal(result.adjustment, 0)
+})
+
+test('running only the warm-up and rests does not complete the workout', () => {
+  const stages = sequence(plan)
+  let partial = begin(plan)
+  for (const [i, stage] of stages.entries()) {
+    const skip = i >= 3 && stage.move !== 'rest' && stage.move !== 'cool'
+    partial = advance(partial, stages, skip ? 0 : stage.seconds, skip)
+  }
+  assert.equal(finish(seed, partial, day, 'easy', '').history![0].complete, false)
+  assert.equal(nextAdjustment(0, 'easy', partial), 0)
+})
 
 test('all three builds use different rotations, rest dates and rolling local weeks', () => {
   for (const build of buildKeys) {
@@ -129,6 +231,7 @@ test('timer carries elapsed seconds over boundaries and separates manual complet
   assert.equal(state.index, 0)
 })
 test('feedback scales intervals within bounds, partial sessions and recovery cannot increase intensity', () => {
+  const state = advance(begin(plan), sequence(plan), minutes(plan) * 60)
   assert.equal(nextAdjustment(0, 'easy', state), 1)
   assert.equal(nextAdjustment(2, 'easy', state), 2)
   assert.equal(nextAdjustment(-2, 'hard', state), -2)
@@ -150,6 +253,7 @@ test('pain pauses the next session, reduces load and gives no completion credit'
   assert.equal(weeklyStreak(patch.history!, day), 0)
 })
 test('streak tolerates rest days and counts each active week once', () => {
+  const state = advance(begin(plan), sequence(plan), minutes(plan) * 60)
   let data: Data = seed
   for (const d of [day, day, shift(day, -7), shift(day, -14)])
     data = { ...data, ...finish(data, state, d, 'right', '') }

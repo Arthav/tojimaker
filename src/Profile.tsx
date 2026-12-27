@@ -1,9 +1,18 @@
 import { useState, type FormEvent } from 'react'
 import { ArrowRight, Check, Dumbbell, Play, SlidersHorizontal } from 'lucide-react'
-import { buildKeys, builds, portrait, type Workout } from './catalog'
+import { buildKeys, builds, portrait, moves, type Workout } from './catalog'
 import { weekNames } from './dates'
-import { begin, makePlan, scheduled } from './engine'
-import { formatWeight, kg, lengths, levels, units, type Unit, type Profile } from './model'
+import { scheduled } from './engine'
+import {
+  formatWeight,
+  kg,
+  lengths,
+  levels,
+  units,
+  programLengths,
+  type Unit,
+  type Profile,
+} from './model'
 import { Choices, SheetFrame, useApp } from './ui'
 
 export function WeightField({
@@ -70,8 +79,14 @@ export function ProfileEditor({ start, reviewing = false }: { start?: Workout; r
     }
     if (!p.days.length || p.days.length > 6) return
     const changed = data.profile.build !== p.build || data.profile.days.join() !== p.days.join()
+    const changedProgram =
+      !data.profile.configured ||
+      p.build !== data.profile.build ||
+      (p.weeks ?? 4) !== (data.profile.weeks ?? 4)
     const profile = {
       ...p,
+      started: changedProgram ? today : (data.profile.started ?? data.profile.anchor),
+      weeks: p.weeks ?? 4,
       configured: true,
       goal: goal ? kg(+goal, p.unit) : null,
       anchor: changed ? today : p.anchor,
@@ -80,14 +95,13 @@ export function ProfileEditor({ start, reviewing = false }: { start?: Workout; r
     const adjustment = data.hold ? -2 : p.level === data.profile.level ? data.adjustment : 0
     const choice =
       start && changed && start === scheduled(data.profile, today) ? scheduled(profile, today) : start
-    const active = choice ? begin(makePlan(choice, profile, adjustment)) : data.active
-    update({ profile, weights, adjustment, active, hold: data.hold && !reviewing })
-    if (choice) {
-      open({ kind: 'session' })
+    update({ profile, weights, adjustment, hold: data.hold && !reviewing })
+    if (choice && !data.active && !data.hold) {
+      open({ kind: 'ready', id: choice, restDay: choice === 'flow' && start !== 'flow' })
       return
     }
     open(null)
-    toast(active ? 'Plan saved for your next session' : 'Training plan updated')
+    toast(data.active ? 'Plan saved for your next session' : 'Training plan updated')
   }
   return (
     <SheetFrame
@@ -164,6 +178,21 @@ export function ProfileEditor({ start, reviewing = false }: { start?: Workout; r
                   />
                 </div>
               </details>
+              {!!p.easier?.length && (
+                <div className="stack">
+                  <b>Moves you’ve replaced</b>
+                  {p.easier.map((m) => (
+                    <button
+                      type="button"
+                      key={m}
+                      className="option"
+                      onClick={() => edit({ easier: p.easier?.filter((k) => k !== m) })}
+                    >
+                      Restore {moves[m][0]}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
             <div className="stack">
               <div className="line">
@@ -193,6 +222,17 @@ export function ProfileEditor({ start, reviewing = false }: { start?: Workout; r
                 value={p.minutes}
                 change={(minutes) => edit({ minutes })}
               />
+            </div>
+            <div className="stack">
+              <h3>Program length</h3>
+              <Choices
+                label="Program length"
+                items={programLengths}
+                value={p.weeks ?? 4}
+                name={(n) => n + ' weeks'}
+                change={(weeks) => edit({ weeks })}
+              />
+              <p>Start with 4 weeks. Missed days won’t advance the program.</p>
             </div>
             <div className="stack">
               <h3>Training days</h3>
@@ -272,7 +312,7 @@ export function ProfileEditor({ start, reviewing = false }: { start?: Workout; r
             ) : start ? (
               <>
                 <Play size={17} fill="currentColor" />
-                Start session
+                Review session
               </>
             ) : (
               <>

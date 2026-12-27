@@ -19,9 +19,13 @@ export type Page = (typeof pages)[number]
 export type Sheet =
   | { kind: 'profile'; start?: Workout; reviewing?: boolean }
   | { kind: 'workout'; id: Workout }
+  | { kind: 'ready'; id: Workout; restDay?: boolean }
+  | { kind: 'summary'; day?: string }
+  | { kind: 'walk' | 'program' | 'learn' }
   | { kind: 'weight' | 'water'; day: string }
   | { kind: 'meal'; day: string; entry?: Meal }
-  | { kind: 'session' | 'alerts' | 'settings' | 'hold' | 'streak' | 'safety' }
+  | { kind: 'session'; launch?: boolean; settings?: { voice: boolean; vibrate: boolean } }
+  | { kind: 'alerts' | 'settings' | 'hold' | 'streak' | 'safety' }
   | null
 export type AppState = {
   data: Data
@@ -63,7 +67,7 @@ export function Meta({ plan }: { plan: Plan }) {
       </span>
       <span>
         <Dumbbell />
-        {plan.exercises.length + 3} exercises
+        {plan.exercises.length} main moves
       </span>
       <span>
         <ChartNoAxesColumnIncreasing />

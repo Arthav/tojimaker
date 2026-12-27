@@ -719,19 +719,6 @@
   .detail-cover .display {
     font-size: 28px;
   }
-  .sheet .player {
-    padding: 0 21px 10px;
-  }
-  .player .display {
-    font-size: 30px;
-  }
-  .player .countdown {
-    width: clamp(148px, 25dvh, 216px);
-  }
-  .player p {
-    min-height: 0;
-    font-size: 14px;
-  }
   .primary,
   .secondary {
     min-height: 48px;
@@ -888,25 +875,6 @@
   }
 }
 @media (max-height: 690px) {
-  .sheet .player {
-    gap: 10px;
-  }
-  .sheet .player .eyebrow {
-    margin-top: 0;
-  }
-  .sheet .player .countdown {
-    width: 126px;
-  }
-  .sheet .countdown strong {
-    font-size: 35px;
-  }
-  .player .up-next {
-    padding: 7px 8px;
-  }
-  .player p {
-    font-size: 13px;
-    line-height: 1.4;
-  }
   .sheet .sheet-foot {
     padding-top: 10px;
   }

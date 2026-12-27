@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ChevronDown, Clock3, Dumbbell, Flame, Pencil, Plus, Scale } from 'lucide-react'
-import { workoutName } from './catalog'
+import { moves, workoutName } from './catalog'
+import { ProgramCard, performanceText } from './Program'
 import { clock, daysBetween, pretty, shift } from './dates'
 import { adaptation, weeklyStreak, weightWindows } from './engine'
 import { formatWeight, ratings } from './model'
@@ -212,6 +213,7 @@ export default function Progress() {
           </div>
         </div>
       </section>
+      <ProgramCard report />
       <WeightTrend />
       <section>
         <Heading>Session history</Heading>
@@ -236,6 +238,14 @@ export default function Progress() {
                   <ChevronDown size={17} />
                 </summary>
                 {log.note && <p className="note">{log.note}</p>}
+                {log.lighter && <p>Lighter session</p>}
+                {log.swapped && <p>Used an alternative exercise</p>}
+                {log.difficult && <p>Found difficult · {moves[log.difficult][0]}</p>}
+                {log.sets?.map((s) => (
+                  <p key={s.move}>
+                    {moves[s.move][0]} · {performanceText(s)}
+                  </p>
+                ))}
                 <p>
                   {log.plan.level} · {log.plan.work}s work / {60 - log.plan.work}s rest
                 </p>

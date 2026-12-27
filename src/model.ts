@@ -19,6 +19,8 @@ export type Unit = (typeof units)[number]
 const enumKeys = <T extends object>(o: T) =>
   z.enum(Object.keys(o) as [Extract<keyof T, string>, ...Extract<keyof T, string>[]])
 const day = z.iso.date()
+const move = enumKeys(moves)
+export const programLengths = [4, 8, 12] as const
 const weight = z.number().min(1).max(1000)
 const profile = z.object({
   configured: z.boolean(),
@@ -39,6 +41,9 @@ const profile = z.object({
     .max(6)
     .refine((a) => new Set(a).size === a.length),
   anchor: day,
+  weeks: z.literal(programLengths).optional(),
+  started: day.optional(),
+  easier: z.array(move).max(Object.keys(moves).length).optional(),
 })
 const adjustment = z.int().min(-2).max(2)
 const workout = enumKeys(workouts)
@@ -46,7 +51,7 @@ const plan = z.object({
   id: workout,
   work: z.int().min(10).max(50),
   rounds: z.int().min(1).max(4),
-  exercises: z.array(enumKeys(moves)).length(5),
+  exercises: z.array(move).length(5),
   level: z.enum(levels),
   build: enumKeys(builds),
 })
@@ -56,6 +61,10 @@ const active = z
     index: z.int().nonnegative(),
     left: z.int().min(0).max(240),
     elapsed: z.int().min(0).max(86400),
+    workSeconds: z.int().min(0).max(1000).optional(),
+    prepare: z.int().min(0).max(5).optional(),
+    lighter: z.boolean().optional(),
+    swaps: z.array(move).max(5).optional(),
     feedback: z.boolean(),
     endedEarly: z.boolean(),
   })
@@ -68,6 +77,12 @@ const meal = z.object({
   kcal: z.int().min(0).max(30000),
   protein: z.number().min(0).max(2000),
 })
+const performance = z.object({
+  move,
+  reps: z.int().positive().max(999).optional(),
+  load: z.number().positive().max(999).optional(),
+  unit: z.enum(units),
+})
 const entry = z.object({
   day,
   plan,
@@ -76,20 +91,37 @@ const entry = z.object({
   note: z.string().max(500),
   complete: z.boolean(),
   adjustment,
+  workSeconds: z.int().nonnegative().max(1000).optional(),
+  difficult: move.optional(),
+  lighter: z.boolean().optional(),
+  swapped: z.boolean().optional(),
+  sets: z.array(performance).max(5).optional(),
 })
-export const schema = z.object({
-  version: z.literal(1),
-  profile,
-  adjustment,
-  hold: z.boolean(),
-  weights: z.record(day, weight),
-  water: z.record(day, z.int().min(0).max(50000)),
-  meals: z.array(meal),
-  history: z.array(entry),
-  saved: z.array(workout),
-  active: active.nullable(),
-  read: z.string().max(100),
-})
+export const schema = z
+  .object({
+    version: z.literal(1),
+    profile,
+    adjustment,
+    hold: z.boolean(),
+    weights: z.record(day, weight),
+    water: z.record(day, z.int().min(0).max(50000)),
+    walkingGoal: z.int().min(0).max(1000).optional(),
+    restDays: z.record(day, z.literal(true)).optional(),
+    walks: z.record(day, z.int().min(0).max(1440)).optional(),
+    meals: z.array(meal),
+    history: z.array(entry),
+    saved: z.array(workout),
+    active: active.nullable(),
+    read: z.string().max(100),
+  })
+  .transform((data) => {
+    // Early v1 builds could credit a zero-second manual preview. Preserve the notes.
+    for (const log of data.history) if (log.seconds === 0) log.complete = false
+    if (data.history.length && data.history.every((log) => !log.complete) && data.adjustment > 0)
+      data.adjustment = 0
+    return data
+  })
+export type PerformanceEntry = z.infer<typeof performance>
 export type Profile = z.infer<typeof profile>
 export type Plan = z.infer<typeof plan>
 export type Active = z.infer<typeof active>
@@ -163,8 +195,10 @@ export const equipment = (list: Move[]) =>
       ? 'Light dumbbells'
       : 'Bodyweight',
     list.includes('sit') && 'sturdy chair',
-    list.some((key) => ['wall', 'brace', 'slide'].includes(key)) && 'wall',
+    list.some((key) => ['wall', 'brace', 'slide', 'sit'].includes(key)) && 'wall',
     list.some((key) => ['calf', 'balance', 'lift', 'kick'].includes(key)) && 'stable support',
+    list.some((key) => ['knee', 'push', 'press', 'bridge', 'bug', 'dog', 'plank'].includes(key)) &&
+      'floor space',
   ]
     .filter(Boolean)
     .join(' · ')
