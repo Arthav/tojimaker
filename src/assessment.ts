@@ -36,10 +36,19 @@ export function assessmentPatch(data: Data, today: string, results: Assessment):
       const capacity = move === branch.nodes[level - 1]?.move ? results.capacity?.[move] : undefined
       const validCapacity =
         capacity && Number.isInteger(capacity) && capacity >= amount && capacity <= 999
+      const promoted =
+        branch.working && level > branch.working.level && move === branch.nodes[level - 1]?.move
       entries.unshift({
         move,
         day: today,
         unit: move === 'goblet' ? (results.unit ?? data.profile.unit) : data.profile.unit,
+        ...(promoted && {
+          promotion: {
+            capacity: validCapacity ? capacity : amount,
+            effort: 'comfortable' as const,
+            workouts: data.history.length,
+          },
+        }),
         assessment: {
           workouts: data.history.length,
           comfortable: level > 0,

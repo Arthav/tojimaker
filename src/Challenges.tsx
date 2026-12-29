@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ChevronRight, Trophy } from 'lucide-react'
 import { moves } from './catalog'
 import { challenges, challengeResult, readiness, wallEndurance } from './readiness'
 import { Guide } from './Guide'
+import { useLevelCheck } from './LevelCheck'
 import { isHold, weighted, type Log } from './model'
 import type { Branch, Skill } from './progression'
 import { feedback } from './sound'
-import { SheetFrame, useApp } from './ui'
+import { revealInSheet, SheetFrame, useApp } from './ui'
 
 type Trial = NonNullable<ReturnType<typeof readiness>>
 
@@ -88,6 +89,12 @@ export function ChallengeSheet({ move }: { move: Skill }) {
   const [amount, change] = useState('')
   const [load, weigh] = useState('')
   const [controlled, confirm] = useState(false)
+  const check = useLevelCheck(move, amount, load, accepted)
+  const confirmation = useRef<HTMLLabelElement>(null)
+  const readyToConfirm = !!check.entry
+  useLayoutEffect(() => {
+    if (readyToConfirm) revealInSheet(confirmation.current)
+  }, [readyToConfirm])
   const form = useRef<HTMLFormElement>(null)
   useEffect(() => {
     if (accepted) form.current?.scrollIntoView({ block: 'start' })
@@ -110,11 +117,14 @@ export function ChallengeSheet({ move }: { move: Skill }) {
   const metric = hold ? 'Seconds held' : 'Reps completed'
   const goal = trial.amount + (hold ? ' seconds' : trial.amount === 1 ? ' rep' : ' reps')
   function finish(result: 'pass' | 'miss' | 'pain') {
+    if (result === 'pass' && !check.entry) return
     const patch = challengeResult(
       data,
       today,
       move,
-      result === 'pass' ? { result, amount: +amount, load: +load, controlled } : { result },
+      result === 'pass'
+        ? { result, amount: +amount, load: +load, controlled, ...check.entry?.promotion }
+        : { result },
     )
     if (!patch) return
     update(patch)
@@ -151,7 +161,7 @@ export function ChallengeSheet({ move }: { move: Skill }) {
             type="submit"
             form="trial-result"
             className="primary"
-            disabled={!amount || (!missed && (!controlled || (weighted(move) && !load)))}
+            disabled={!amount || (!missed && (!controlled || !check.entry))}
           >
             {missed ? 'Keep current level' : 'Save result'}
           </button>
@@ -183,7 +193,11 @@ export function ChallengeSheet({ move }: { move: Skill }) {
                 max="999"
                 required
                 value={amount}
-                onChange={(e) => change(e.target.value)}
+                onChange={(e) => {
+                  change(e.target.value)
+                  check.reset()
+                  confirm(false)
+                }}
               />
             </label>
             {weighted(move) && (
@@ -197,15 +211,20 @@ export function ChallengeSheet({ move }: { move: Skill }) {
                   step="0.1"
                   required={!missed}
                   value={load}
-                  onChange={(e) => weigh(e.target.value)}
+                  onChange={(e) => {
+                    weigh(e.target.value)
+                    check.reset()
+                    confirm(false)
+                  }}
                 />
               </label>
             )}
           </div>
+          {check.fields}
           {missed ? (
             <p>Keep training at your current level. You can try again after another successful day.</p>
           ) : (
-            <label className="switch">
+            <label className="switch" ref={confirmation}>
               <input type="checkbox" checked={controlled} onChange={(e) => confirm(e.target.checked)} />I
               finished with control and without pain.
             </label>

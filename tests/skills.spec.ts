@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import AxeBuilder from '@axe-core/playwright'
 import { fresh, storageKey, type Data } from '../src/model'
 import { localDay, shift } from '../src/dates'
 import { advance, begin, finish, timedPlan, sequence, planForDay } from '../src/engine'
@@ -78,6 +79,12 @@ test('workout levels stay separate from confirmed steps through reload and undo'
   for (const level of [1, 2]) {
     await push.locator('.step-link').click()
     await expect(page.locator('.guide-level')).toContainText('Level ' + level + ' of 4')
+    if (level === 2) {
+      await expect(page.getByRole('button', { name: 'Mark comfortable' })).toBeDisabled()
+      await page.getByLabel('Reps', { exact: true }).fill('8')
+      await click(page, 'Comfortable')
+      await expect(page.locator('.level-preview')).toContainText('2 × 4 reps')
+    }
     await click(page, 'Mark comfortable')
   }
   await page.reload()
@@ -127,6 +134,9 @@ test('daily plan, accepted challenge and actual session follow the same independ
   await click(page, 'Accept challenge')
   await page.getByLabel('Reps completed').fill('3')
   await expect(page.getByRole('button', { name: 'Save result' })).toBeDisabled()
+  await click(page, 'Comfortable')
+  await expect(page.locator('.level-preview')).toContainText('1 × 2 reps')
+  await expect(page.getByRole('button', { name: 'Save result' })).toBeDisabled()
   await page.getByLabel('I finished with control', { exact: false }).check()
   await click(page, 'Save result')
   await expect(page.locator('.challenge-offer').filter({ hasText: 'Knee push-up' })).toHaveCount(0)
@@ -141,7 +151,66 @@ test('daily plan, accepted challenge and actual session follow the same independ
   await expect
     .poll(async () => (await read(page)).active?.plan.exercises)
     .toEqual(['sit', 'push', 'squeeze'])
-  expect((await read(page)).active!.plan.targets![1].reps).toBe(3)
+  expect((await read(page)).active!.plan.targets![1]).toMatchObject({ sets: 1, reps: 2 })
+})
+
+test('a level-up estimate sets the first workout but never inflates records or volume', async ({
+  page,
+}) => {
+  const data = readyForPushups()
+  await setup(page, data)
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.evaluate(() => document.documentElement.style.setProperty('--bottom', '48px'))
+  await page.locator('.challenge-offer').filter({ hasText: 'Knee push-up' }).click()
+  await click(page, 'Accept challenge')
+  await page.getByLabel('Reps completed').fill('3')
+  await click(page, 'At my limit')
+  await expect(page.locator('.level-preview')).toContainText('1 × 1 rep')
+  await click(page, 'Could do more')
+  const field = page.getByLabel('Comfortable reps in one set', { exact: false })
+  await field.fill('2')
+  await page.getByLabel('I finished with control', { exact: false }).check()
+  await expect(page.getByRole('button', { name: 'Save result' })).toBeDisabled()
+  await field.fill('12')
+  await expect(page.locator('.level-preview')).toContainText('2 × 7 reps')
+  const confirmation = await page.locator('#trial-result .switch').boundingBox()
+  const footer = await page.locator('.sheet-foot').boundingBox()
+  expect(confirmation!.y + confirmation!.height).toBeLessThanOrEqual(footer!.y)
+  for (const [width, height, inset] of [
+    [320, 568, 48],
+    [360, 600, 34],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await page.evaluate((n) => document.documentElement.style.setProperty('--bottom', n + 'px'), inset)
+    const bottom = await page.getByRole('button', { name: 'Save result' }).boundingBox()
+    expect(bottom!.y + bottom!.height).toBeLessThanOrEqual(height - inset + 1)
+    expect(await page.locator('dialog').evaluate((d) => d.scrollWidth <= d.clientWidth)).toBe(true)
+  }
+  const scan = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze()
+  expect(scan.violations.map((v) => v.id)).toEqual([])
+  await click(page, 'Save result')
+  await page.reload()
+  const saved = await read(page)
+  expect(saved.practice![0]).toMatchObject({
+    move: 'push',
+    reps: 3,
+    challenge: true,
+    promotion: { capacity: 12, effort: 'more', workouts: 2 },
+  })
+  expect(saved.practice!.slice(1)).toEqual(data.practice)
+  expect(saved.history).toEqual(data.history)
+  await nav(page, 'Skills')
+  await expect(page.locator('.branch').first()).toContainText('Assessed capacity 12 reps')
+  await nav(page, 'Progress')
+  const volume = page.locator('section.volume')
+  await volume.getByRole('button', { name: 'Today' }).click()
+  await expect(volume.locator('.volume-list')).toContainText('3 reps')
+  await nav(page, 'Home')
+  await click(page, 'Start workout')
+  await click(page, 'Start session')
+  expect((await read(page)).active!.plan.targets![1]).toMatchObject({ sets: 2, reps: 7 })
 })
 
 test('a short phone can defer or miss a challenge and keep its current level offline', async ({

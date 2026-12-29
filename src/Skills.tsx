@@ -6,11 +6,12 @@ import { pretty } from './dates'
 import { arenaPortrait, character, outfits, ranks, type Rank } from './experience'
 import { Guide } from './Guide'
 import { SkillGoals } from './Challenges'
+import { useLevelCheck } from './LevelCheck'
 import { readiness } from './readiness'
 import { Crest } from './Level'
 import { isHold, type Practice } from './model'
 import { performanceText } from './Program'
-import { improvements, records, skillList, skillTree, type Skill } from './progression'
+import { improvements, records, skillList, skillTree, trialAmount, type Skill } from './progression'
 import { feedback } from './sound'
 import { repText } from './strength'
 import { actualSets } from './setReview'
@@ -180,8 +181,8 @@ function BranchLevel({
   const { current, training, next, nodes, name } = branch
   const { open } = useApp()
   const level = branch.working?.level
-  const assessed = current?.entries.find((entry) => entry.assessment?.capacity)
-  const capacity = assessed?.assessment?.capacity
+  const assessed = current?.entries.find((entry) => entry.promotion || entry.assessment?.capacity)
+  const capacity = assessed?.promotion?.capacity ?? assessed?.assessment?.capacity
   return (
     <div className="branch-summary">
       <div className="branch-title">
@@ -202,7 +203,8 @@ function BranchLevel({
       )}
       {assessed && capacity && (
         <div className="training-step">
-          Assessed capacity {isHold(assessed.move) ? capacity + 's' : repText(assessed.move, capacity)}
+          {assessed.promotion?.effort === 'limit' ? 'Trial at your limit' : 'Assessed capacity'}{' '}
+          {isHold(assessed.move) ? capacity + 's' : repText(assessed.move, capacity)}
           {assessed.load && ' at ' + assessed.load + ' ' + assessed.unit}
         </div>
       )}
@@ -368,6 +370,8 @@ export function SkillSheet({ move }: { move: Skill }) {
   const name = moves[move][0]
   const [amount, setAmount] = useState('')
   const [load, setLoad] = useState('')
+  const advancing = !done && node.level > 1
+  const check = useLevelCheck(move, amount, load, advancing && !reason)
   // A synced entry from another tab must never become the target of a pending undo.
   const [undoTarget, confirm] = useState<Practice>()
   const close = () => open(null)
@@ -378,8 +382,8 @@ export function SkillSheet({ move }: { move: Skill }) {
   const undo = !!latest && undoTarget === latest && node.canUndo
   function save(e: FormEvent) {
     e.preventDefault()
-    if (reason || (done && !amount)) return
-    const entry: Practice = {
+    if (reason || (done && !amount) || (advancing && !check.entry)) return
+    const entry: Practice = check.entry ?? {
       day: today,
       move,
       unit,
@@ -442,7 +446,12 @@ export function SkillSheet({ move }: { move: Skill }) {
             {entries.length === 1 ? 'Remove milestone' : 'Remove last practice'}
           </button>
         ) : allowed ? (
-          <button type="submit" form="skill-log" className="primary" disabled={done && !amount}>
+          <button
+            type="submit"
+            form="skill-log"
+            className="primary"
+            disabled={(done && !amount) || (advancing && !check.entry)}
+          >
             {done ? <Check size={18} /> : <Sparkles size={18} />}
             {done ? 'Save practice' : 'Mark comfortable'}
           </button>
@@ -459,7 +468,11 @@ export function SkillSheet({ move }: { move: Skill }) {
             <p>
               {done
                 ? 'Log one practice set.'
-                : 'Mark comfortable to use this level in future workouts. Only confirm a move you can control.'}{' '}
+                : advancing
+                  ? 'Log a controlled set of at least ' +
+                    trialAmount(move) +
+                    (hold ? ' seconds.' : trialAmount(move) === 1 ? ' rep.' : ' reps.')
+                  : 'Mark comfortable to use this level in future workouts. Only confirm a move you can control.'}{' '}
               Stop if you feel pain.
             </p>
             {latest && performanceText(latest) && (
@@ -467,16 +480,19 @@ export function SkillSheet({ move }: { move: Skill }) {
             )}
             <div className={move === 'goblet' ? 'pair' : ''}>
               <label className="field">
-                {metric} {!done && <small>Optional</small>}
+                {metric} {!done && !advancing && <small>Optional</small>}
                 <input
                   aria-label={metric}
                   type="number"
                   inputMode="numeric"
-                  min="1"
+                  min={advancing ? trialAmount(move) : 1}
                   max="999"
-                  required={done || !!load}
+                  required={advancing || done || !!load}
                   value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
+                  onChange={(e) => {
+                    setAmount(e.target.value)
+                    check.reset()
+                  }}
                 />
               </label>
               {move === 'goblet' && (
@@ -490,11 +506,15 @@ export function SkillSheet({ move }: { move: Skill }) {
                     max="999"
                     required={!!amount}
                     value={load}
-                    onChange={(e) => setLoad(e.target.value)}
+                    onChange={(e) => {
+                      setLoad(e.target.value)
+                      check.reset()
+                    }}
                   />
                 </label>
               )}
             </div>
+            {check.fields}
           </form>
         )}
         {undo && (

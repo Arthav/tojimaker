@@ -393,6 +393,45 @@ test('retesting the same level requires fresh workout evidence before a challeng
   assert.equal(planForDay(retested, 'forge', date).targets![3].reps, 3)
 })
 
+test('a new push-up level starts from capacity while only the real trial counts for records and volume', () => {
+  const date = shift(day, 1)
+  const player = trained('wall', 'knee')
+  player.profile.dumbbells = false
+  const before = trainingVolume(player, date)
+  const priorRecords = records(player, date).filter((r) => r.move === 'knee')
+  assert.ok(priorRecords.length)
+  for (const [capacity, sets, reps] of [
+    [3, 1, 2],
+    [5, 1, 3],
+    [8, 2, 4],
+    [12, 2, 7],
+    [20, 2, 12],
+    [99, 2, 20],
+  ]) {
+    const patch = challengeResult(player, date, 'push', {
+      result: 'pass',
+      controlled: true,
+      amount: 3,
+      effort: capacity === 3 ? 'comfortable' : 'more',
+      capacity,
+    })
+    const promoted = schema.parse({ ...player, ...patch })
+    const first = planForDay(promoted, 'ignition', date)
+    const target = first.targets![first.exercises.indexOf('push')]
+    assert.deepEqual([target.sets, target.reps], [sets, reps], String(capacity))
+    assert.equal(promoted.practice![0].promotion?.capacity, capacity)
+    assert.deepEqual(promoted.history, schema.parse(player).history)
+    assert.deepEqual(promoted.practice!.slice(1), player.practice)
+    assert.equal(trainingVolume(promoted, date).totals.reps, before.totals.reps + 3)
+    assert.equal(records(promoted, date).find((r) => r.move === 'push')!.best.value, 3)
+    assert.deepEqual(
+      records(promoted, date).filter((r) => r.move === 'knee'),
+      priorRecords,
+    )
+    assert.equal(experience(promoted, date).xp, experience(player, date).xp)
+  }
+})
+
 test('all ten promotions require a real trial and change the next plan independently', () => {
   const date = shift(day, 1)
   for (const path of skillTree(data, day)) {
@@ -418,11 +457,92 @@ test('all ten promotions require a real trial and change the next plan independe
         after.exercises.filter((m) => m !== node.move),
         before.exercises.filter((m) => m !== trial.current.move),
       )
-      assert.equal(after.targets![slot].reps ?? after.targets![slot].seconds, trial.amount)
+      // The milestone stores the full trial but the plan starts below it
+      // where a smaller dose is possible.
+      assert.equal(promoted.practice![0].reps ?? promoted.practice![0].held, trial.amount)
+      assert.equal(
+        after.targets![slot].reps ?? after.targets![slot].seconds,
+        trial.amount === 3 ? 2 : trial.amount,
+      )
+      assert.equal(after.targets![slot].sets, 1)
+      if (weighted(node.move)) assert.equal(after.targets![slot].load, 3)
+      const capacity = isHold(node.move) ? 40 : 12
+      const stronger = schema.parse({
+        ...player,
+        ...challengeResult(player, date, node.move, { ...pass, effort: 'more', capacity, load: 3 }),
+      })
+      const high = planForDay(stronger, 'forge', date).targets![slot]
+      assert.equal(high.reps ?? high.seconds, isHold(node.move) ? 24 : 7, node.move)
+      assert.equal(high.sets, Math.min(2, before.targets![slot].sets), node.move)
+      assert.equal(stronger.practice![0].reps ?? stronger.practice![0].held, trial.amount)
+      assert.equal(stronger.practice![0].promotion?.capacity, capacity)
+      if (weighted(node.move)) {
+        stronger.profile.unit = 'lb'
+        assert.equal(planForDay(stronger, 'forge', date).targets![slot].load, 6.6)
+      }
       assert.equal(challengeResult(promoted, date, node.move, pass), undefined)
       assert.ok(completedWork(perform(after)))
     }
   }
+})
+
+test('re-earning a level ignores same-day old attempts without losing history or best sets', () => {
+  const date = shift(day, 1)
+  const player = trained('wall', 'knee')
+  player.profile.dumbbells = false
+  const old = trained('wall', 'knee', 'push')
+  const previous = old.history.map((l) => ({ ...l, day: date }))
+  const history = [...player.history, ...previous]
+  const lower = { ...player, history }
+  const result = challengeResult(lower, date, 'push', {
+    result: 'pass',
+    controlled: true,
+    amount: 8,
+    effort: 'limit',
+  })
+  assert.ok(result)
+  const next = schema.parse({ ...lower, ...result })
+  const first = planForDay(next, 'ignition', date)
+  assert.deepEqual([first.targets![1].sets, first.targets![1].reps], [1, 4])
+  assert.equal(
+    challenges(next, date).some((c) => c.current.move === 'push'),
+    false,
+  )
+  assert.equal(
+    records(next, date).find((r) => r.move === 'push' && r.context === 'Strength sets')?.best.value,
+    10,
+  )
+  assert.deepEqual(next.history, schema.parse(lower).history)
+  const saved = schema.parse({ ...next, ...finish(next, perform(first), date, 'right', '') })
+  assert.equal(planForDay(saved, 'ignition', shift(date, 2)).targets![1].reps, 5)
+  const retaken = schema.parse({
+    ...lower,
+    ...assessmentPatch(lower, date, { wall: 3, capacity: { push: 8 } }),
+  })
+  assert.equal(planForDay(retaken, 'ignition', date).targets![1].reps, 4)
+  assert.deepEqual(retaken.history, next.history)
+})
+
+test('invalid estimates cannot grant a level and earlier challenge backups keep their logged amounts', () => {
+  const player = trained('wall', 'knee')
+  const date = shift(day, 1)
+  for (const capacity of [3, 2, 3.5, 1000, NaN])
+    assert.equal(
+      challengeResult(player, date, 'push', {
+        result: 'pass',
+        amount: 3,
+        controlled: true,
+        effort: 'more',
+        capacity,
+      }),
+      undefined,
+    )
+  const legacy = schema.parse({
+    ...player,
+    practice: [{ move: 'push', challenge: true, reps: 5, day: date, unit: 'kg' }, ...player.practice!],
+  })
+  assert.equal(planForDay(legacy, 'forge', date).targets![3].reps, 5)
+  assert.equal(records(legacy, date).find((r) => r.move === 'push')?.best.value, 5)
 })
 
 test('challenge eligibility needs two recent distinct successful days, no automatic XP or unlock from volume', () => {

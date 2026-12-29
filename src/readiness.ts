@@ -1,6 +1,6 @@
 import { daysBetween } from './dates'
 import { eligible } from './experience'
-import { isHold, weighted, type Data, type Practice } from './model'
+import { isHold, weighted, type Data, type Practice, type Promotion } from './model'
 import { skillTree, trialAmount, type Branch, type Skill } from './progression'
 
 // A prompt to try one set, never an automatic judgment of form. Require the
@@ -12,13 +12,13 @@ export function readiness(data: Data, today: string, branch: Branch) {
   if (!next || next.limit || next.needsBar) return
   const move = current.move
   const minimum = isHold(move) ? 10 : move === 'negative' ? 3 : 10
-  const first = current.entries.at(-1)
+  const first = current.entries.find((e) => e.promotion) ?? current.entries.at(-1)
   const since = first?.day
   const days = new Set<string>()
   const attempts = data.history
     .filter(
       (log, index) =>
-        index < data.history.length - (first?.assessment?.workouts ?? 0) &&
+        index < data.history.length - (first?.promotion?.workouts ?? first?.assessment?.workouts ?? 0) &&
         log.day <= today &&
         (!since || log.day >= since) &&
         daysBetween(log.day, today) < 28 &&
@@ -69,7 +69,35 @@ export function challenges(data: Data, today: string) {
 }
 
 type Outcome =
-  { result: 'miss' | 'pain' } | { result: 'pass'; amount: number; load?: number; controlled: boolean }
+  | { result: 'miss' | 'pain' }
+  | {
+      result: 'pass'
+      amount: number
+      load?: number
+      controlled: boolean
+      effort?: Promotion['effort']
+      capacity?: number
+    }
+
+// The completed set is sufficient unless the player reports extra capacity.
+export function promotionCheck(
+  data: Data,
+  move: Skill,
+  amount: number,
+  effort: Promotion['effort'],
+  capacity = amount,
+): Promotion | undefined {
+  if (
+    !Number.isInteger(amount) ||
+    amount < trialAmount(move) ||
+    amount > 999 ||
+    !Number.isInteger(capacity) ||
+    capacity > 999 ||
+    (effort === 'more' ? capacity <= amount : capacity !== amount)
+  )
+    return
+  return { workouts: data.history.length, capacity, effort }
+}
 
 // Recheck against the live journal on submission, including equipment changes
 // from another tab. A failed attempt is never a comfortable practice entry.
@@ -86,13 +114,15 @@ export function challengeResult(
     return outcome.result === 'pain' ? { retryAfter, hold: true, adjustment: -2 } : { retryAfter }
   }
   const { amount, load, controlled } = outcome
-  if (!controlled || !Number.isInteger(amount) || amount < trial.amount || amount > 999) return
+  const promotion = promotionCheck(data, move, amount, outcome.effort ?? 'comfortable', outcome.capacity)
+  if (!controlled || !promotion) return
   if (weighted(move) && (!load || load < 0.1 || load > 999 || !Number.isInteger(load * 10))) return
   const entry: Practice = {
     move,
     day: today,
     unit: data.profile.unit,
     challenge: true,
+    promotion,
     ...(isHold(move) ? { held: amount } : { reps: amount }),
     ...(weighted(move) ? { load } : {}),
   }

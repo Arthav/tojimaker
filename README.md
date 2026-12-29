@@ -118,7 +118,13 @@ Between workouts, open **Skills** to assess a skipped activity or retake an indi
 
 **Level-up challenges** appear on Home, in Skills and in the latest qualifying workout summary. Meet every set target for the current variation on two distinct days in the last 28 days. Repetition sets need at least 10 reps each, or 3 for negative pull-ups. Holds require the full timer. Rate both workouts Just right or Too easy. Incomplete, lighter, swapped, painful or difficult attempts interrupt the run. Skills shows progress toward the next trial.
 
-Accept when ready. Try one set of the next move and enter the actual result. The goal is three reps, one rep for negative or full pull-ups, or ten seconds for holds. Enter the weight for a goblet squat. Confirm comfortable, pain-free control to promote. The next matching workout starts at a target capped by your trial result. You can defer, or record a miss and qualify again after another successful day. Reporting pain pauses training.
+Accept when ready. Try one set of the next move and enter the actual result. The goal is three reps, one rep for negative or full pull-ups, or ten seconds for holds. Enter the weight for a goblet squat. Confirm pain-free control to promote. You can defer, or record a miss and qualify again after another successful day. Reporting pain pauses training.
+
+**Starting a new level** uses the set you just performed. Choose **Comfortable** to use that number, **At my limit** for a smaller starting target, or **Could do more** to estimate a comfortable total for one set at the same weight. Check the first scheduled target before saving. You can use the same check when confirming a higher step manually in Skills. A retake that raises your level uses the comfortable capacity from the assessment.
+
+The first normal workout starts at about 60% of your capacity, rounded down, with two reps for a comfortable three. A capacity of twice the trial minimum allows two sets if the workout has room. For example, 3 comfortable regular push-ups starts at 1 × 2, 8 at 2 × 4 and 12 at 2 × 7. **At my limit** starts with one set at half the actual result, rounded down. Targets stay within 1–20 reps, 1–12 weighted reps or 10–45 seconds. Your subsequent sets and feedback guide progression.
+
+The estimate never earns extra reps, records or XP. The actual challenge or manual set is saved once. Earlier workouts, personal bests and easier variations stay in your journal, including when you earn a level again. Only training since the new check counts toward your next challenge on that path.
 
 These thresholds are app defaults. For technique and gradual progression, see [Mayo Clinic’s guidance](https://www.mayoclinic.org/healthy-lifestyle/fitness/in-depth/weight-training/art-20045842). The app relies on your feedback to assess control.
 

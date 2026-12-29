@@ -145,7 +145,9 @@ export function skillChoices(data: Data, id: Workout, today: string, lighter = f
     const { name, nodes, working } = branch
     const top = working?.level ?? (name === 'Pull-ups' && data.bar ? 1 : 0)
     if (!branch.deferred && (!top || lighter)) continue
-    const assessed = working?.entries.some((e) => e.assessment?.workouts === data.history.length)
+    const assessed = working?.entries.some(
+      (e) => (e.promotion ?? e.assessment)?.workouts === data.history.length,
+    )
     const ceiling = branch.deferred ? 0 : data.adjustment < 0 && !assessed ? Math.max(1, top - 1) : top
     const allowed = nodes.slice(0, ceiling).findLast((n) => !n.limit && !n.needsBar)
     if (!allowed) {

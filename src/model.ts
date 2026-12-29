@@ -219,6 +219,14 @@ const meal = z.object({
 const practice = performance.extend({
   day,
   challenge: z.literal(true).optional(),
+  // Only actual reps/held are training evidence. An estimate is for planning.
+  promotion: z
+    .object({
+      capacity: z.int().positive().max(999),
+      effort: z.enum(['limit', 'comfortable', 'more']),
+      workouts: z.int().nonnegative(),
+    })
+    .optional(),
   // The journal grows newest-first. A retake starts a fresh training baseline
   // even when a previous workout was logged earlier on the same day.
   assessment: z
@@ -287,6 +295,7 @@ export const schema = z
   })
 export type PerformanceEntry = z.infer<typeof performance>
 export type Practice = z.infer<typeof practice>
+export type Promotion = NonNullable<Practice['promotion']>
 export type Profile = z.infer<typeof profile>
 export type Plan = z.infer<typeof plan>
 export type Active = z.infer<typeof active>

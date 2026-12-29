@@ -106,7 +106,7 @@ export function targetsFor(
       lighter,
       practice?.find(
         (entry) =>
-          (entry.challenge || entry.assessment?.comfortable) &&
+          (entry.promotion || entry.challenge || entry.assessment?.comfortable) &&
           entry.move === move &&
           entry.day <= today,
       ),
@@ -158,10 +158,24 @@ function commonLoad(sets: PerformanceEntry[], unit: Unit) {
 
 // The session budget is an upper bound. A comfortable set worth two or four
 // trials permits a second or third set. Timers use the player's 10–45s range.
-function capacityTarget(move: Move, capacity: number, budget: number) {
+function capacityTarget(
+  move: Move,
+  capacity: number,
+  budget: number,
+  promotion?: Practice['promotion'],
+) {
   const trial = trialAmount(move)
-  const sets = Math.min(budget, capacity >= trial * 4 ? 3 : capacity >= trial * 2 ? 2 : 1)
-  const amount = Math.floor((capacity * 3) / 5)
+  // Build toward a third set through actual workouts at the new level.
+  const limit = promotion?.effort === 'limit'
+  const sets = Math.min(
+    budget,
+    limit || capacity < trial * 2 ? 1 : !promotion && capacity >= trial * 4 ? 3 : 2,
+  )
+  const amount = limit
+    ? Math.floor(capacity / 2)
+    : promotion && capacity === 3
+      ? 2
+      : Math.floor((capacity * 3) / 5)
   return isHold(move)
     ? { sets, seconds: Math.max(10, Math.min(amount, 45)) }
     : { sets, reps: Math.max(1, Math.min(amount, weighted(move) ? 12 : 20)) }
@@ -189,21 +203,21 @@ export function targetFor(
     reason: 'ease',
     ...(timed ? { seconds: Math.min(seconds, 20) } : { reps: Math.max(1, reps - 2) }),
   }
-  const since = baseline?.assessment?.workouts ?? 0
+  const since = baseline?.promotion?.workouts ?? baseline?.assessment?.workouts ?? 0
   const attempts = recent(
     move,
     since ? history.slice(0, Math.max(0, history.length - since)) : history,
     today,
   )
   const last = attempts[0]
-  const capacity = baseline?.assessment?.capacity
+  const capacity = baseline?.promotion?.capacity ?? baseline?.assessment?.capacity
   // Missing capacity keeps the original short trial as the starting target.
   if (baseline && (!last || last.day < baseline.day)) {
     const first = lighter || p.returning ? easy : start
-    if (baseline.assessment && baseline.load && weighted(move) && !lighter)
+    if ((baseline.assessment || baseline.promotion) && baseline.load && weighted(move) && !lighter)
       first.load = converted(baseline, unit)
     if (capacity) {
-      const target = capacityTarget(move, capacity, sets)
+      const target = capacityTarget(move, capacity, sets, baseline.promotion)
       first.sets = target.sets
       if (target.seconds)
         first.seconds = lighter ? Math.min(easy.seconds!, target.seconds) : target.seconds
