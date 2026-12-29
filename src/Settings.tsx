@@ -9,7 +9,7 @@ import {
   ListChecks,
 } from 'lucide-react'
 import { workoutName } from './catalog'
-import { adaptation, makePlan, minutes, recoveryMessage, scheduledFor } from './engine'
+import { adaptation, planForDay, minutes, recoveryMessage, scheduledFor } from './engine'
 import { fresh, schema, type Data } from './model'
 import { AdjustPlanButton, ProfileSummary } from './Profile'
 import { SheetFrame, useApp } from './ui'
@@ -271,7 +271,7 @@ export function Hold() {
   return (
     <SheetFrame title="Training paused">
       <div className="form-body">
-        <p>Your last session included pain or discomfort. {recoveryMessage}</p>
+        <p>You reported pain or discomfort. {recoveryMessage}</p>
         <p>Resume only when it’s safe. Your next training session uses easier targets.</p>
         <button className="primary" onClick={() => open(null)}>
           Keep plan paused
@@ -317,10 +317,7 @@ export function Alerts() {
                   ? 'Review your workout in Progress.'
                   : workoutName(id) +
                     ' · ' +
-                    minutes(
-                      data.active?.plan ??
-                        makePlan(id, data.profile, data.adjustment, data.history, today),
-                    ) +
+                    minutes(data.active?.plan ?? planForDay(data, id, today)) +
                     ' min'}
             </p>
           </div>

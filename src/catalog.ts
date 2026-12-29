@@ -190,7 +190,7 @@ export const moves = {
     'Knee to chest stretch',
     'Lie on your back with both knees bent. Keep one foot planted and hold behind the opposite thigh. Gently draw that knee toward your chest. Ease the leg down and switch sides.',
   ],
-  // Practice-only variations never enter a scheduled workout or a swap.
+  // These variations enter workouts through individual skill levels.
   diamond: [
     'Diamond push-up',
     'Bring your hands under your chest with thumbs and index fingers forming a diamond. Keep a straight line from head to heels. Lower with elbows close, then press up with control.',

@@ -23,6 +23,7 @@ export function SetControls({
   const latest = state.entries?.findLast((entry) => entry.move === move)
   const [reps, changeReps] = useState(String(stage.reps))
   const [load, changeLoad] = useState(String(latest?.load ?? target.load ?? ''))
+  const below = Number.isInteger(+reps) && +reps > 0 && +reps < stage.reps!
   const suggestion =
     target.reason === 'load'
       ? 'Heavier if comfortable'
@@ -48,7 +49,14 @@ export function SetControls({
     >
       <div className="set-inputs">
         <div>
-          <label htmlFor="reps">{perSide(move) ? 'Reps per side' : 'Reps'}</label>
+          <div className="set-label">
+            <label htmlFor="reps">{perSide(move) ? 'Reps per side' : 'Reps completed'}</label>
+            {state.plan.layout?.format === 'circuit' && (
+              <span>
+                Set {stage.set} of {target.sets}
+              </span>
+            )}
+          </div>
           <div className="stepper">
             <button
               type="button"
@@ -99,18 +107,35 @@ export function SetControls({
           </label>
         )}
       </div>
-      <small>
-        {previous?.reps
-          ? 'Last time ' +
-            repText(move, previous.reps) +
-            (previous.load ? ' at ' + loadText(move, previous.load, previous.unit) : '') +
-            (suggestion ? ' · ' : '')
-          : ''}
-        {suggestion ||
-          (!previous &&
-            (weighted(move)
-              ? 'Start light. Leave a couple of reps in reserve.'
-              : 'Stop with a couple of good reps left.'))}
+      <small className="set-hint" aria-live="polite">
+        {below ? (
+          <span>
+            {reps} of {stage.reps} {perSide(move) ? 'per side' : 'reps'}. Log what you completed.
+          </span>
+        ) : (
+          <>
+            {latest?.reps && (
+              <span>
+                Set {latest.set} today was {repText(move, latest.reps)}
+              </span>
+            )}
+            {previous?.reps && (
+              <span>
+                Last time {repText(move, previous.reps)}
+                {previous.load ? ' at ' + loadText(move, previous.load, previous.unit) : ''}
+              </span>
+            )}
+            {!latest && (
+              <span>
+                {suggestion ||
+                  (!previous &&
+                    (weighted(move)
+                      ? 'Start light. Leave a couple of reps in reserve.'
+                      : 'Stop with a couple of good reps left.'))}
+              </span>
+            )}
+          </>
+        )}
       </small>
     </form>
   )

@@ -1,7 +1,9 @@
-import { moves, type Move } from './catalog'
+import { moves, type Move, type Pattern, type Workout } from './catalog'
+import { daysBetween } from './dates'
 import { eligible } from './experience'
 import {
   isHold,
+  intervalTime,
   weighted,
   formatWeight,
   type Data,
@@ -18,24 +20,59 @@ export const branches = [
 ] as const satisfies { name: string; color: string; steps: Move[] }[]
 export type Skill = (typeof branches)[number]['steps'][number]
 export const skillList = branches.flatMap((b) => [...b.steps])
+const skillSteps = new Map(
+  branches.flatMap(({ name, steps }) =>
+    steps.map((move, i) => [move as Move, { name, level: i + 1, total: steps.length }] as const),
+  ),
+)
+export const skillStep = (move: Move) => skillSteps.get(move)
+export const trialAmount = (move: Move) =>
+  isHold(move) ? 10 : ['negative', 'pullup'].includes(move) ? 1 : 3
 
 // Each milestone is a deliberate self-assessment. A workout alone cannot certify form.
 export function skillTree(data: Data, today: string) {
   const p = data.profile
   const practiced = new Map<Move, Practice[]>()
+  const assessed = new Set<string>()
   for (const entry of data.practice ?? []) {
     if (entry.day > today) continue
+    // Each assessment ends with its first step in this newest-first array.
+    // Older sets remain available to records, including after a lower retake.
+    const step = skillStep(entry.move)
+    if (!step || assessed.has(step.name)) continue
+    if (entry.assessment && step.level === 1) assessed.add(step.name)
+    if (entry.assessment?.comfortable === false) continue
     if (!practiced.has(entry.move)) practiced.set(entry.move, [])
     practiced.get(entry.move)!.push(entry)
   }
   const sessions = new Map<Move, number>()
+  const training = new Map<string, { level: number; source: Log; set: PerformanceEntry }>()
   for (const log of data.history) {
     if (!eligible(log, today)) continue
     for (const move of new Set(log.plan.exercises)) sessions.set(move, (sessions.get(move) ?? 0) + 1)
+    // A one-day reduction or swap must not redefine the next regular workout.
+    if (log.lighter || log.swapped || log.difficult) continue
+    for (const set of log.sets ?? []) {
+      const step = skillStep(set.move)
+      if (!step || (!log.plan.targets && !log.plan.exercises.includes(set.move))) continue
+      if (isHold(set.move) ? !set.held || (!log.plan.targets && set.held > log.plan.work) : !set.reps)
+        continue
+      if (weighted(set.move) && !set.load) continue
+      // The journal is newest first, including multiple workouts on the same day.
+      // Older upper-body plans can contain a main knee push-up and a secondary
+      // wall push-up. Track the last set of the primary (earlier) slot.
+      const prior = training.get(step.name)
+      const primary =
+        prior?.source === log &&
+        log.plan.exercises.indexOf(set.move) <= log.plan.exercises.indexOf(prior.set.move)
+      if (!prior || prior.source.day < log.day || primary)
+        training.set(step.name, { level: step.level, source: log, set })
+    }
   }
   function restriction(move: Skill) {
     if (data.hold) return 'Training is on hold. Review your plan before practicing.'
     if (p.easier?.includes(move)) return 'You replaced this move in your plan.'
+    if (p.gentle && move === 'knee') return 'Your plan avoids kneeling push-ups.'
     if (p.standing && !['wall', 'brace', 'sit', 'squat', 'pulse', 'goblet'].includes(move))
       return 'Standing exercises only is on.'
     if ((move === 'knee' && p.upper === 0) || (['push', 'diamond'].includes(move) && p.upper < 2))
@@ -61,20 +98,81 @@ export function skillTree(data: Data, today: string) {
           : prerequisite
             ? 'Mark ' + moves[prerequisite][0] + ' comfortable first.'
             : undefined)
-      const next = steps[i + 1]
       return {
         move,
+        level: i + 1,
         entries,
         done: !!entries.length,
         sessions: sessions.get(move) ?? 0,
         reason,
         limit,
         needsBar,
-        canUndo: entries.length > 1 || !next || !practiced.has(next),
+        canUndo:
+          !entries[0]?.assessment &&
+          (entries.length > 1 || !steps.slice(i + 1).some((later) => practiced.has(later))),
       }
     })
-    return { name, color, nodes, done: nodes.filter((n) => n.done).length }
+    // Repeating an easier step never lowers the highest confirmed level.
+    const current = nodes.findLast((node) => node.done)
+    const last = training.get(name)
+    const deferred = assessed.has(name) && !current
+    const working =
+      current ??
+      (!deferred && last && daysBetween(last.source.day, today) < 28 ? nodes[last.level - 1] : undefined)
+    return {
+      key: steps[0],
+      deferred,
+      name,
+      color,
+      nodes,
+      done: nodes.filter((n) => n.done).length,
+      current,
+      working,
+      next: nodes[current?.level ?? 0],
+      training: training.get(name),
+    }
   })
+}
+
+export type Branch = ReturnType<typeof skillTree>[number]
+
+// Keep each family in its normal slot. On upper-body days the secondary arm
+// exercise must not prescribe a harder push-up than the primary movement.
+export function skillChoices(data: Data, id: Workout, today: string, lighter = false) {
+  const choices: Partial<Record<Pattern, Move>> = {}
+  if (data.hold || ['flow', 'tempo', 'rush'].includes(id)) return choices
+  for (const branch of skillTree(data, today)) {
+    const { name, nodes, working } = branch
+    const top = working?.level ?? (name === 'Pull-ups' && data.bar ? 1 : 0)
+    if (!branch.deferred && (!top || lighter)) continue
+    const assessed = working?.entries.some((e) => e.assessment?.workouts === data.history.length)
+    const ceiling = branch.deferred ? 0 : data.adjustment < 0 && !assessed ? Math.max(1, top - 1) : top
+    const allowed = nodes.slice(0, ceiling).findLast((n) => !n.limit && !n.needsBar)
+    if (!allowed) {
+      // Keep both upper-body slots distinct so duplicate handling can't
+      // introduce a wall plank after a failed core assessment.
+      if (name === 'Push-ups') {
+        choices.chest = 'slide'
+        choices.arms = 'roll'
+      }
+      if (name === 'Squats') choices.legs = 'hinge'
+      if (name === 'Core') choices.abs = 'reach'
+      continue
+    }
+    const move = allowed.move
+    if (name === 'Push-ups') {
+      choices.chest = move
+      if (!data.profile.dumbbells || data.profile.upper < 2 || data.adjustment < 0)
+        choices.arms = 'slide'
+    }
+    if (name === 'Squats') choices.legs = move
+    if (name === 'Core') {
+      choices.abs = move
+      if (id === 'ignition' || id === 'upper') choices.core = move
+    }
+    if (name === 'Pull-ups') choices.back = move
+  }
+  return choices
 }
 
 export type RecordPoint = { day: string; value: number; previous?: number; source: Log | Practice }
@@ -144,7 +242,8 @@ export function records(data: Pick<Data, 'history' | 'practice'>, today: string)
     const remaining = new Set(log.plan.exercises)
     for (const set of log.sets ?? []) {
       if (log.plan.targets) add(set, log, 'sets')
-      else if (remaining.delete(set.move)) add(set, log, log.plan.work)
+      else if (remaining.delete(set.move))
+        add(set, log, intervalTime(log.plan, log.plan.exercises.indexOf(set.move)))
     }
   }
   for (const practice of chronological(data.practice ?? [])) {

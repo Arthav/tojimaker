@@ -1,6 +1,6 @@
 import { PlanMoves } from './PlanMoves'
 import { workoutEquipment } from './routine'
-import { planText } from './strength'
+import { mixedRounds, planText } from './strength'
 import { MediaImage } from './MediaImage'
 import { useState } from 'react'
 import {
@@ -25,7 +25,7 @@ import {
   type Move,
 } from './catalog'
 import { pretty, shift } from './dates'
-import { makePlan, minutes, scheduledFor } from './engine'
+import { planForDay, minutes, scheduledFor } from './engine'
 import { equipment } from './model'
 import { Heading, Meta, SheetFrame, TextLink, useApp } from './ui'
 import { Guide, LearnButton } from './Guide'
@@ -74,7 +74,7 @@ export function Week({ edit = false }: { edit?: boolean }) {
                   ? 'Completed'
                   : rest
                     ? 'Rest or stretch'
-                    : minutes(makePlan(id, data.profile, data.adjustment, data.history, date)) + ' min'}
+                    : minutes(planForDay(data, id, today)) + ' min'}
               </small>
             </button>
           )
@@ -120,7 +120,7 @@ export function Workouts() {
   const [filter, setFilter] = useState('all')
   const [search, setSearch] = useState('')
   const found = workoutKeys.filter((id) => {
-    const plan = makePlan(id, data.profile, data.adjustment, data.history, today)
+    const plan = planForDay(data, id, today)
     const match =
       filter === 'all' ||
       (filter === 'saved'
@@ -160,7 +160,7 @@ export function Workouts() {
         </div>
         <div className="library">
           {found.map((id) => {
-            const plan = makePlan(id, data.profile, data.adjustment, data.history, today)
+            const plan = planForDay(data, id, today)
             return (
               <article key={id} className={'workout panel theme-' + workouts[id].type}>
                 <button className="cover" onClick={() => open({ kind: 'workout', id })}>
@@ -191,9 +191,7 @@ export function Details({ id }: { id: Workout }) {
   const [watch, setWatch] = useState<Move>()
   const { data, start, open, today } = useApp()
   const current = data.active?.plan.id === id
-  const plan = current
-    ? data.active!.plan
-    : makePlan(id, data.profile, data.adjustment, data.history, today)
+  const plan = current ? data.active!.plan : planForDay(data, id, today)
   if (watch) return <Guide move={watch} back={() => setWatch(undefined)} />
   return (
     <SheetFrame title="Workout details">
@@ -219,7 +217,11 @@ export function Details({ id }: { id: Workout }) {
         <div className="stack tight">
           <h3>{planText(plan)}</h3>
           {plan.layout?.format === 'circuit' && plan.rounds > 1 ? (
-            <p>Do each move once, then repeat the list.</p>
+            <p>
+              {mixedRounds(plan)
+                ? 'Each round skips moves whose sets are complete.'
+                : 'Do each move once, then repeat the list.'}
+            </p>
           ) : (
             plan.targets && <p>Finish all sets of one exercise before moving on.</p>
           )}

@@ -26,6 +26,7 @@ test('five steps personalize the rotation, starting pace and player without requ
   await tap('20 min')
   await expect(page.getByText('3 training days · 60 min per week')).toBeVisible()
   await tap('Preview plan')
+  await tap('Skip assessment')
   const preview = page.locator('.first-quest')
   await expect(preview).toContainText('Upper Body Force')
   await expect(preview).toContainText('2 rounds')

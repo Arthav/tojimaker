@@ -5,11 +5,15 @@ import { builds, moves } from './catalog'
 import { pretty } from './dates'
 import { arenaPortrait, character, outfits, ranks, type Rank } from './experience'
 import { Guide } from './Guide'
+import { SkillGoals } from './Challenges'
+import { readiness } from './readiness'
 import { Crest } from './Level'
 import { isHold, type Practice } from './model'
 import { performanceText } from './Program'
 import { improvements, records, skillList, skillTree, type Skill } from './progression'
 import { feedback } from './sound'
+import { repText } from './strength'
+import { actualSets } from './setReview'
 import { Heading, SheetFrame, useApp } from './ui'
 
 // Eye and brooch positions on each 502px Eclipse portrait, before the responsive crop.
@@ -166,6 +170,71 @@ export function Evolution({ fromLevel, showUnlock }: { fromLevel?: boolean; show
   )
 }
 
+function BranchLevel({
+  branch,
+  ready,
+}: {
+  branch: ReturnType<typeof skillTree>[number]
+  ready: boolean
+}) {
+  const { current, training, next, nodes, name } = branch
+  const { open } = useApp()
+  const level = branch.working?.level
+  const assessed = current?.entries.find((entry) => entry.assessment?.capacity)
+  const capacity = assessed?.assessment?.capacity
+  return (
+    <div className="branch-summary">
+      <div className="branch-title">
+        <h3>{name}</h3>
+        <span>
+          {!next && <Trophy size={15} />}
+          {level
+            ? (current ? 'Level ' : 'Training level ') + level + ' of ' + nodes.length
+            : branch.deferred
+              ? 'Using an alternative'
+              : 'Not assessed'}
+        </span>
+      </div>
+      {current && (
+        <div className="confirmed-step">
+          <Check size={15} /> {moves[current.move][0]} <span>Confirmed</span>
+        </div>
+      )}
+      {assessed && capacity && (
+        <div className="training-step">
+          Assessed capacity {isHold(assessed.move) ? capacity + 's' : repText(assessed.move, capacity)}
+          {assessed.load && ' at ' + assessed.load + ' ' + assessed.unit}
+        </div>
+      )}
+      {training && (
+        <div className="training-step">
+          {current && current.move !== training.set.move && <span>Level {training.level}</span>}
+          {current?.move !== training.set.move && <strong>{moves[training.set.move][0]}</strong>}
+          <span>
+            {actualSets(training.source, training.set.move)}
+            {training.set.load &&
+              training.source.sets
+                ?.filter((e) => e.move === training.set.move)
+                .every((e) => e.load === training.set.load && e.unit === training.set.unit) &&
+              ' at ' + training.set.load + ' ' + training.set.unit}
+          </span>
+          <span>Last logged {pretty(training.source.day)}</span>
+        </div>
+      )}
+      {next && !ready && !branch.deferred && (
+        <button className="step-link" onClick={() => open({ kind: 'skill', move: next.move })}>
+          {next.reason && <LockKeyhole size={13} />}
+          <span>
+            {next.reason ? 'Locked' : current ? 'Next' : training ? 'First milestone' : 'Start with'}
+          </span>
+          {moves[next.move][0]}
+          <ChevronRight size={15} />
+        </button>
+      )}
+    </div>
+  )
+}
+
 export function Skills() {
   const { data, today, look, xp, open, update } = useApp()
   const tree = skillTree(data, today)
@@ -210,57 +279,80 @@ export function Skills() {
             </button>
           )}
           <div className="skill-tree">
-            {tree.map((branch) => (
-              <div
-                key={branch.name}
-                className="branch"
-                style={{ '--skill': branch.color } as CSSProperties}
-              >
-                <div className="branch-title">
-                  <h3>{branch.name}</h3>
-                  <span>
-                    {branch.done === branch.nodes.length && <Trophy size={15} />}
-                    {branch.done} / {branch.nodes.length}
-                  </span>
-                </div>
-                <div className="nodes">
-                  {branch.nodes.map(({ move, done, reason }) => (
-                    <button
-                      key={move}
-                      className={'node ' + (done ? 'achieved' : reason ? 'locked' : 'available')}
-                      aria-label={
-                        moves[move][0] + (done ? ', comfortable' : reason ? ', locked' : ', available')
-                      }
-                      onClick={() => open({ kind: 'skill', move })}
-                    >
-                      <span className="node-ring">
-                        <MediaImage src={'/skills/' + move + '.webp'} alt="" />
-                        <span>
-                          {done ? (
-                            <Check size={13} />
-                          ) : reason ? (
-                            <LockKeyhole size={12} />
-                          ) : (
-                            <CirclePlay size={14} />
-                          )}
+            {tree.map((branch) => {
+              const trial = readiness(data, today, branch)
+              const ready = trial?.ready ? trial.next.move : undefined
+              return (
+                <div
+                  key={branch.name}
+                  className="branch"
+                  style={{ '--skill': branch.color } as CSSProperties}
+                >
+                  <BranchLevel branch={branch} ready={!!ready} />
+                  <div className="nodes">
+                    {branch.nodes.map(({ move, done, reason }) => (
+                      <button
+                        key={move}
+                        aria-current={branch.current?.move === move ? 'step' : undefined}
+                        className={
+                          'node ' +
+                          (done ? 'achieved' : reason && ready !== move ? 'locked' : 'available')
+                        }
+                        aria-label={
+                          moves[move][0] +
+                          (ready === move
+                            ? ', challenge ready'
+                            : done
+                              ? ', comfortable'
+                              : reason
+                                ? ', locked'
+                                : ', available')
+                        }
+                        onClick={() =>
+                          open(ready === move ? { kind: 'challenge', move } : { kind: 'skill', move })
+                        }
+                      >
+                        <span className="node-ring">
+                          <MediaImage src={'/skills/' + move + '.webp'} alt="" />
+                          <span>
+                            {done ? (
+                              <Check size={13} />
+                            ) : ready === move ? (
+                              <Trophy size={13} />
+                            ) : reason ? (
+                              <LockKeyhole size={12} />
+                            ) : (
+                              <CirclePlay size={14} />
+                            )}
+                          </span>
                         </span>
-                      </span>
-                      <span>{moves[move][0].replace('-', '‑')}</span>
+                        <span>{moves[move][0].replace('-', '‑')}</span>
+                      </button>
+                    ))}
+                  </div>
+                  <SkillGoals branch={branch} trial={trial} />
+                  {!data.hold && !data.active && !branch.nodes[0].limit && (
+                    <button
+                      className="link assess-again"
+                      onClick={() => open({ kind: 'assess', family: branch.key })}
+                    >
+                      {branch.working || branch.deferred ? 'Retake' : 'Start'}{' '}
+                      {branch.name.toLowerCase()} assessment
                     </button>
-                  ))}
+                  )}
+                  {branch.name === 'Pull-ups' && (
+                    <label className="switch bar-choice">
+                      <input
+                        type="checkbox"
+                        checked={!!data.bar}
+                        onChange={(e) => update({ bar: e.target.checked })}
+                      />
+                      I have a fixed pull-up bar
+                    </label>
+                  )}
                 </div>
-                {branch.name === 'Pull-ups' && (
-                  <label className="switch bar-choice">
-                    <input
-                      type="checkbox"
-                      checked={!!data.bar}
-                      onChange={(e) => update({ bar: e.target.checked })}
-                    />
-                    I have a fixed pull-up bar
-                  </label>
-                )}
-              </div>
-            ))}
+              )
+            })}
           </div>
         </section>
       </div>
@@ -367,7 +459,7 @@ export function SkillSheet({ move }: { move: Skill }) {
             <p>
               {done
                 ? 'Log one practice set.'
-                : 'Mark this step only after you can do it comfortably with control.'}{' '}
+                : 'Mark comfortable to use this level in future workouts. Only confirm a move you can control.'}{' '}
               Stop if you feel pain.
             </p>
             {latest && performanceText(latest) && (

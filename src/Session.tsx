@@ -15,10 +15,10 @@ import {
 } from 'lucide-react'
 import { moves, workoutName, type Move, type Workout } from './catalog'
 import { clock, localDay, pretty } from './dates'
-import { advance, begin, lighterPlan, makePlan, minutes, sequence, upcoming } from './engine'
+import { advance, begin, lighterPlan, planForDay, minutes, sequence, upcoming } from './engine'
 import { SetControls } from './SetControls'
-import { planText, setText, targetFor } from './strength'
-import { perSide, equipment, lengths, movementLimits, type Active } from './model'
+import { endHold, extendSet, planText, setText, targetFor } from './strength'
+import { isHold, perSide, equipment, lengths, movementLimits, type Active } from './model'
 import { Choices, SheetFrame, useApp } from './ui'
 import { coaching, substitutions } from './coaching'
 import { Feedback } from './Feedback'
@@ -73,8 +73,10 @@ export function Ready({ id, restDay }: { id: Workout; restDay?: boolean }) {
   const [guide, setGuide] = useState<Move>()
   const [safety, showSafety] = useState(false)
   const [settings, change] = useState(silent)
-  const planned = makePlan(id, forToday, data.adjustment, data.history, today)
-  const plan = lighter ? lighterPlan(planned, forToday, data.adjustment, data.history, today) : planned
+  const planned = planForDay(data, id, today, forToday)
+  const plan = lighter
+    ? lighterPlan(planned, forToday, data.adjustment, data.history, today, data)
+    : planned
   if (safety) return <Safety back={() => showSafety(false)} />
   const next = upcoming(data, today)
   if (guide) return <Guide move={guide} back={() => setGuide(undefined)} />
@@ -338,9 +340,21 @@ export function Session({
     // Only the replacement's timer can complete this set. Discard a partial hold on swap.
     const workSeconds =
       targets && !rest && stage.seconds
-        ? Math.max(0, (state.workSeconds ?? 0) - (stage.seconds - state.left))
+        ? Math.max(
+            0,
+            (state.workSeconds ?? 0) - (stage.seconds + (state.extraSeconds ?? 0) - state.left),
+          )
         : state.workSeconds
-    update({ active: { ...state, plan, left, swaps, workSeconds } })
+    update({
+      active: {
+        ...state,
+        plan,
+        left,
+        swaps,
+        workSeconds,
+        extraSeconds: strength ? undefined : state.extraSeconds,
+      },
+    })
     back()
   }
   const alternatives = main && (mode === 'practice' || mode === 'swap') && (
@@ -419,6 +433,14 @@ export function Session({
       : stage.label + (main ? ' · Move ' + (number + 1) + '/' + state.plan.exercises.length : '')
   const preview = next?.move === 'rest' ? stages[state.index + 2] : next
   const nextTarget = state.plan.targets?.[number]
+  const duration = stage.seconds + (state.extraSeconds ?? 0)
+  const timedSet =
+    (strength || (state.intervals && ['rush', 'tempo'].includes(state.plan.id))) &&
+    main &&
+    !rest &&
+    !lifting &&
+    !preparing
+  const held = strength && timedSet && isHold(move) ? duration - state.left : 0
   const used = state.entries?.findLast((e) => e.move === move)?.load
   const restingText = nextTarget
     ? stages[current].label + ' · ' + setText(move, { ...nextTarget, load: used ?? nextTarget.load })
@@ -466,7 +488,7 @@ export function Session({
             ? 'Walk until your breathing settles. Pause for more time.'
             : coaching[move][0]}
         </p>
-        <div className="studio-line">
+        <div className={timedSet ? 'studio-line timed-set' : 'studio-line'}>
           <button onClick={() => show('practice')}>
             Form tips
             <ArrowRight size={15} />
@@ -480,6 +502,24 @@ export function Session({
           {lifting && (
             <button className="skip-set" onClick={skip}>
               Skip set
+            </button>
+          )}
+          {timedSet && duration < 45 && (
+            <button
+              className="extend-set"
+              aria-label={'Extend set by ' + Math.min(5, 45 - duration) + ' seconds'}
+              onClick={() => saveSession(extendSet(state, stages))}
+            >
+              +{Math.min(5, 45 - duration)}s
+            </button>
+          )}
+          {held > 0 && (
+            <button
+              className="skip-set"
+              aria-label="End hold and log elapsed time"
+              onClick={() => saveSession(endHold(state, stages))}
+            >
+              Log {held}s
             </button>
           )}
           {rest && strength && (

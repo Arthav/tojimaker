@@ -4,6 +4,7 @@ import { ArrowRight, CirclePlay, Maximize2, Pause, Play, RotateCcw, Search } fro
 import { matchesSearch, moves, type Move } from './catalog'
 import { coaching, movementGroups, substitutions } from './coaching'
 import { equipment } from './model'
+import { skillStep } from './progression'
 import { SheetFrame, useApp } from './ui'
 
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -196,10 +197,19 @@ export function Guide({
     )
   const easier = substitutions(move, data.profile)[0]
   const [name, cue] = moves[move]
+  const step = skillStep(move)
   const [brief, mistake] = coaching[move]
   return (
     <SheetFrame title={name} wide onBack={back} onClose={back}>
       <div className="form-body guide-body">
+        {step && (
+          <div className="guide-level">
+            {step.name}{' '}
+            <strong>
+              Level {step.level} of {step.total}
+            </strong>
+          </div>
+        )}
         {before}
         <Film move={move} key={move} />
         {footer && children}

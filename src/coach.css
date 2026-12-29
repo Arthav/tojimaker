@@ -117,6 +117,18 @@
   margin-left: auto;
   font-variant-numeric: tabular-nums;
 }
+.studio-line.timed-set {
+  gap: 6px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.studio-line.timed-set .extend-set {
+  min-width: 42px;
+  color: var(--ice);
+}
+.studio-line.timed-set .skip-set {
+  margin-left: 0;
+}
 .next-action {
   font-size: 13px;
   min-height: 22px;
@@ -838,6 +850,87 @@
   color: #c1d2e9;
   line-height: 1.4;
 }
+.set-label,
+.set-hint {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  font-variant-numeric: tabular-nums;
+}
+.set-label span,
+.set-hint span + span {
+  color: var(--ice);
+}
+.effort-choice summary,
+.target-history summary {
+  gap: 12px;
+  min-height: 44px;
+}
+.effort-choice summary small {
+  margin-left: auto;
+  color: #c1d2e9;
+}
+.effort-choice[open] summary svg {
+  transform: rotate(180deg);
+}
+.effort-choice summary svg {
+  flex: none;
+}
+.effort-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.effort-options button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 12px;
+  background: var(--subtle);
+  border-radius: 10px;
+  border: 1px solid var(--edge);
+}
+.effort-options button[aria-pressed='true'] {
+  background: #15446b;
+  border-color: #69d4ff;
+  color: #daf8ff;
+}
+.set-adjustments {
+  background: #102946;
+  padding: 14px;
+  border-radius: 14px;
+}
+.set-adjustments h3 {
+  font-size: 16px;
+}
+.set-adjustments > div,
+.target-history > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px 10px;
+  font-size: 14px;
+  margin-top: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.set-adjustments strong,
+.target-history span {
+  color: var(--ice);
+  text-align: right;
+  max-width: 40vw;
+}
+.set-adjustments p,
+.target-history p {
+  grid-column: 1 / -1;
+  color: #cedcf2;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.target-history > div:last-child {
+  padding-bottom: 12px;
+}
 .set-report {
   display: grid;
   gap: 14px;
@@ -853,6 +946,10 @@
   font-size: 14px;
   color: #c5d4e7;
   font-variant-numeric: tabular-nums;
+}
+.set-report .target-reason {
+  color: #deebff;
+  line-height: 1.5;
 }
 .set-report small {
   color: var(--ice);

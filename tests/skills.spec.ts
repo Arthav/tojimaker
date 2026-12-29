@@ -1,7 +1,8 @@
 import { test, expect, type Page } from '@playwright/test'
 import { fresh, storageKey, type Data } from '../src/model'
 import { localDay, shift } from '../src/dates'
-import { advance, begin, finish, timedPlan, sequence } from '../src/engine'
+import { advance, begin, finish, timedPlan, sequence, planForDay } from '../src/engine'
+import { logSet } from '../src/strength'
 import { readFileSync } from 'node:fs'
 const cues: typeof import('../src/cues.json') = JSON.parse(
   readFileSync(new URL('../src/cues.json', import.meta.url), 'utf8'),
@@ -56,6 +57,150 @@ test('unlock a skill only after confirmation, log practice, follow its trend and
   expect((await read(p)).history).toEqual([])
   await nav(p, 'Home')
   await expect(p.locator('.level-strip')).toContainText('0 / 100 XP')
+})
+
+test('workout levels stay separate from confirmed steps through reload and undo', async ({ page }) => {
+  const data = fresh()
+  const plan = timedPlan('ignition', { ...data.profile, level: 'Intermediate' }, 0)
+  const full = advance(begin(plan), sequence(plan), 1500)
+  Object.assign(
+    data,
+    finish(data, full, localDay(), 'right', '', undefined, [{ move: 'knee', reps: 8, unit: 'kg' }]),
+  )
+  await setup(page, data)
+  await nav(page, 'Skills')
+  const push = page.locator('.branch').first()
+  await expect(push.locator('.branch-title')).toContainText('Training level 2 of 4')
+  await expect(push.locator('.training-step')).toContainText('Knee push-up')
+  await expect(push.locator('.training-step')).toContainText('8 reps')
+  await expect(push.locator('[aria-current]')).toHaveCount(0)
+  await expect(page.locator('.branch').nth(1)).toContainText('Not assessed')
+  for (const level of [1, 2]) {
+    await push.locator('.step-link').click()
+    await expect(page.locator('.guide-level')).toContainText('Level ' + level + ' of 4')
+    await click(page, 'Mark comfortable')
+  }
+  await page.reload()
+  await expect(push.locator('.branch-title')).toContainText('Level 2 of 4')
+  await expect(push.locator('.confirmed-step')).toContainText('Knee push-up')
+  await expect(push.locator('.step-link')).toContainText('Push-up')
+  await push.locator('[aria-current=step]').click()
+  await click(page, 'Undo milestone')
+  await click(page, 'Remove milestone')
+  await expect(push.locator('.branch-title')).toContainText('Level 1 of 4')
+  await expect(push.locator('.training-step')).toContainText('Level 2')
+  await expect(push.locator('.step-link')).toContainText('Knee push-up')
+  expect((await read(page)).history).toEqual(data.history)
+})
+
+function readyForPushups() {
+  const today = localDay()
+  const data = fresh(today)
+  data.practice = [
+    { move: 'knee', unit: 'kg', day: shift(today, -6) },
+    { move: 'wall', unit: 'kg', day: shift(today, -7) },
+  ]
+  for (const date of [shift(today, -4), shift(today, -2)]) {
+    const plan = planForDay(data, 'ignition', date)
+    let state = begin(plan)
+    const stages = sequence(plan)
+    for (const stage of stages) {
+      state = stage.reps
+        ? logSet(state, stages, stage.move === 'knee' ? 12 : stage.reps)
+        : advance(state, stages, stage.seconds)
+    }
+    Object.assign(data, finish(data, state, date, 'right', ''))
+  }
+  return data
+}
+
+test('daily plan, accepted challenge and actual session follow the same independent level', async ({
+  page,
+}) => {
+  const data = readyForPushups()
+  await setup(page, data)
+  await click(page, 'Start workout')
+  await expect(page.locator('.practice-list')).toContainText('Knee push-up')
+  await click(page, 'Close')
+  await page.locator('.challenge-offer').filter({ hasText: 'Knee push-up' }).click()
+  await expect(page.locator('.trial-intro')).toContainText('3 reps')
+  await click(page, 'Accept challenge')
+  await page.getByLabel('Reps completed').fill('3')
+  await expect(page.getByRole('button', { name: 'Save result' })).toBeDisabled()
+  await page.getByLabel('I finished with control', { exact: false }).check()
+  await click(page, 'Save result')
+  await expect(page.locator('.challenge-offer').filter({ hasText: 'Knee push-up' })).toHaveCount(0)
+  await page.reload()
+  const stored = await read(page)
+  expect(stored.practice?.[0]).toMatchObject({ move: 'push', reps: 3, challenge: true })
+  expect(stored.history).toEqual(data.history)
+  await click(page, 'Start workout')
+  await expect(page.locator('.practice-list')).not.toContainText('Knee push-up')
+  await expect(page.locator('.practice-list')).toContainText('Push-up')
+  await click(page, 'Start session')
+  await expect
+    .poll(async () => (await read(page)).active?.plan.exercises)
+    .toEqual(['sit', 'push', 'squeeze'])
+  expect((await read(page)).active!.plan.targets![1].reps).toBe(3)
+})
+
+test('a short phone can defer or miss a challenge and keep its current level offline', async ({
+  page,
+  context,
+}) => {
+  await setup(page, readyForPushups())
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true))
+  await context.setOffline(true)
+  await nav(page, 'Skills')
+  const push = page.locator('.branch').first()
+  for (const [width, height, inset] of [
+    [320, 568, 34],
+    [360, 600, 48],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await page.evaluate((n) => document.documentElement.style.setProperty('--bottom', n + 'px'), inset)
+    await push.locator('.challenge-offer').click()
+    const foot = await page.locator('.sheet-foot button').boundingBox()
+    expect(foot!.y + foot!.height).toBeLessThanOrEqual(height - inset + 1)
+    if (width === 320) {
+      await click(page, 'Maybe later')
+      await push.locator('.challenge-offer').click()
+    }
+    await click(page, 'Accept challenge')
+    const title = await page.locator('.sheet-title').boundingBox()
+    await expect
+      .poll(async () => (await page.locator('#trial-result').boundingBox())?.y)
+      .toBeGreaterThanOrEqual(title!.y + title!.height)
+    if (width === 320) await click(page, 'Close')
+    else {
+      await page.getByLabel('Reps completed').fill('2')
+      await click(page, 'Keep current level')
+    }
+  }
+  await page.reload()
+  await expect(push).toContainText('Level 2 of 4')
+  await expect(push).toContainText('another day to retry')
+  await expect(push.locator('.challenge-offer')).toHaveCount(0)
+  expect((await read(page)).practice).toHaveLength(2)
+})
+
+test('a challenge pain report pauses training without advancing or losing the journal', async ({
+  page,
+}) => {
+  const data = readyForPushups()
+  await setup(page, data)
+  await nav(page, 'Skills')
+  await click(page, 'Push-up, challenge ready')
+  await click(page, 'Accept challenge')
+  await click(page, 'I felt pain')
+  await expect(page.getByRole('dialog')).toHaveAccessibleName('Training paused')
+  await click(page, 'Keep plan paused')
+  await page.reload()
+  await expect(page.locator('.challenge-offer')).toHaveCount(0)
+  const saved = await read(page)
+  expect(saved.hold).toBe(true)
+  expect(saved.history).toEqual(data.history)
+  expect(saved.practice).toEqual(data.practice)
 })
 
 test('bar, holds, movement restrictions, skill artwork and new demos are usable offline on short phones', async ({

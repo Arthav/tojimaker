@@ -19,11 +19,12 @@ import { nextSessionXP } from './experience'
 import { BuildChoices } from './SetupQuestion'
 import { feedback } from './sound'
 import { formatWeight, latestWeight } from './model'
-import { makePlan, mealTotals, program, scheduledFor, upcoming } from './engine'
+import { planForDay, mealTotals, program, scheduledFor, upcoming } from './engine'
 import { pretty } from './dates'
 import { Meta, SheetFrame, useApp } from './ui'
 import { activity, WalkLink } from './Program'
 import { LevelStrip } from './Level'
+import { ChallengeOffers } from './Challenges'
 
 function Personalize() {
   const {
@@ -51,13 +52,8 @@ function Personalize() {
 }
 
 function Hero({ items }: { items: Workout[] }) {
-  const {
-    data: { profile, adjustment, active, hold, history },
-    xp,
-    open,
-    today,
-    start,
-  } = useApp()
+  const { data, xp, open, today, start } = useApp()
+  const { profile, active, hold, history } = data
   const [index, setIndex] = useState(0)
   const x = useRef(0)
   const completed = history.find((log) => log.day === today && log.complete)
@@ -66,9 +62,7 @@ function Hero({ items }: { items: Workout[] }) {
   // Your scheduled quest follows your character, even when the plan alternates training styles.
   const build = index && !active && !hold ? routine.type : profile.build
   const offer = !hold && !active && !completed && !xp.completed && id !== 'flow' && !index
-  const plan =
-    active?.plan ??
-    (!index && completed ? completed.plan : makePlan(id, profile, adjustment, history, today))
+  const plan = active?.plan ?? (!index && completed ? completed.plan : planForDay(data, id, today))
   const next = (delta: number) => {
     feedback('select')
     setIndex((i) => (i + delta + items.length) % items.length)
@@ -368,6 +362,7 @@ export default function Home() {
         <Hero key={items.join('-') + data.profile.build} items={items} />
         <LevelStrip />
       </div>
+      <ChallengeOffers />
       <div className="dashboard">
         <CheckIn />
         <Plan />

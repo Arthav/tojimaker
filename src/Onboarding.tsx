@@ -1,5 +1,5 @@
 import { workoutEquipment } from './routine'
-import { planText, previewText } from './strength'
+import { mixedRounds, planText, previewText } from './strength'
 import { MediaImage, preloadPreviews } from './MediaImage'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
@@ -16,10 +16,12 @@ import {
 import { Arena, PlayerArt } from './Awakening'
 import { builds, moves, priorities, workoutName, type Build } from './catalog'
 import { pretty, weekNames } from './dates'
-import { makePlan, minutes, scheduledFor, upcoming } from './engine'
+import { planForDay, minutes, scheduledFor, upcoming } from './engine'
 import { nextSessionXP } from './experience'
-import { equipment, movementLimits, suggestedMinutes, type Data, type Profile } from './model'
+import { equipment, movementLimits, suggestedMinutes, type Data } from './model'
 import { usePlanDraft } from './Profile'
+import { AssessmentSheet } from './AssessmentSheet'
+import { assessmentPatch, type Assessment } from './assessment'
 import { nextGuidedStep, readSetupDraft, useSetupSteps } from './setupDraft'
 import { BuildChoices, headings, SetupProgress, SetupQuestion } from './SetupQuestion'
 import { SoundButton } from './sound'
@@ -30,16 +32,16 @@ export function setupMode(data: Data) {
   return data.skippedIntro || data.history.length ? 'profile' : 'intro'
 }
 
-function FirstQuest({ profile, adjustment }: { profile: Profile; adjustment: number }) {
+function FirstQuest({ draft }: { draft: Data }) {
   const { data, today, xp: status } = useApp()
-  const draft = { ...data, profile, adjustment }
+  const { profile } = draft
   const prize = nextSessionXP(status.days)
   const limits = movementLimits(profile)
   const id = scheduledFor(draft, today)
   const { date, plan } =
     id === 'flow' || status.completed
       ? upcoming(draft, today)
-      : { date: today, plan: makePlan(id, profile, draft.adjustment, data.history, today) }
+      : { date: today, plan: planForDay(draft, id, today) }
   return (
     <div className="first-quest">
       <div className="quest-title">
@@ -66,7 +68,7 @@ function FirstQuest({ profile, adjustment }: { profile: Profile; adjustment: num
         </p>
       )}
       {plan.targets && plan.layout?.format === 'circuit' && plan.rounds > 1 && (
-        <span className="round-header">Each round</span>
+        <span className="round-header">{mixedRounds(plan) ? 'Sets per exercise' : 'Each round'}</span>
       )}
       <div className="quest-moves" data-count={plan.exercises.length}>
         {plan.exercises.map((m, i) => (
@@ -86,7 +88,7 @@ function FirstQuest({ profile, adjustment }: { profile: Profile; adjustment: num
 }
 
 export function Onboarding({ error, guided }: { error: boolean; guided: boolean }) {
-  const { data, update, go, open, xp } = useApp()
+  const { data, update, go, open, xp, today } = useApp()
   const [restored] = useState(() => {
     // An unfinished first visit can remain in this tab after a plan is saved elsewhere.
     // Reopening the editor must start from the saved profile in that case.
@@ -103,9 +105,21 @@ export function Onboarding({ error, guided }: { error: boolean; guided: boolean 
     restored?.choices,
   )
   const { p, edit, profile, weights, adjustment } = draft
-  const { question, next, leave, validDays } = useSetupSteps(restored, guided, !!build, timeChosen, p)
+  const [assessment, assess] = useState<Assessment | undefined>(restored?.assessment)
+  const [retaking, retake] = useState(false)
+  const { question, next, leave, validDays } = useSetupSteps(
+    restored,
+    guided,
+    !!build,
+    timeChosen,
+    p,
+    assessment,
+  )
   const pickingBuild = question === 'build'
   const reviewing = question === 'review'
+  const player = { ...data, profile, adjustment }
+  const results = !existing && assessment ? assessmentPatch(player, today, assessment) : {}
+  const assessing = reviewing && !existing && (!assessment || retaking)
   const title = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
     window.scrollTo(0, 0)
@@ -117,14 +131,14 @@ export function Onboarding({ error, guided }: { error: boolean; guided: boolean 
     !!build && (validDays || (question !== 'days' && question !== 'schedule' && !reviewing))
   function submit(e: FormEvent) {
     e.preventDefault()
-    if (!canContinue) return
+    if (!canContinue || assessing) return
     if (!reviewing) {
       next()
       return
     }
     // Apply the reviewed choices together and preserve the rest of the local journal.
     leave(() => {
-      update({ profile, weights, adjustment, skippedIntro: undefined })
+      update({ profile, weights, adjustment, skippedIntro: undefined, ...results })
       go('Home')
     })
   }
@@ -244,7 +258,12 @@ export function Onboarding({ error, guided }: { error: boolean; guided: boolean 
                     </div>
                   ))}
                 </div>
-                {validDays && <FirstQuest profile={profile} adjustment={adjustment} />}
+                {!existing && (
+                  <button className="link" type="button" onClick={() => retake(true)}>
+                    Review fitness assessment
+                  </button>
+                )}
+                {validDays && <FirstQuest draft={{ ...player, ...results }} />}
                 <p className="setup-hint">
                   <BadgeCheck size={19} />
                   {xp.level === 1
@@ -296,6 +315,17 @@ export function Onboarding({ error, guided }: { error: boolean; guided: boolean 
           </div>
         </form>
       </main>
+      {assessing && (
+        <AssessmentSheet
+          player={player}
+          previous={assessment}
+          cancel={() => (assessment ? retake(false) : history.back())}
+          finish={(levels) => {
+            assess(levels)
+            retake(false)
+          }}
+        />
+      )}
     </div>
   )
 }

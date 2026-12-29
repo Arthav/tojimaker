@@ -12,6 +12,7 @@ async function guided(page: Page) {
   await tap(page, 'Athletic Strength & agility')
   await continueThrough(page, ...toSchedule)
   await tap(page, 'Preview plan')
+  await tap(page, 'Skip assessment')
   await tap(page, 'Save my plan')
 }
 
@@ -128,6 +129,7 @@ test('Back, Forward and refresh preserve setup choices until save', async ({ pag
   await page.getByLabel('Today’s weight').fill('78.5')
   await tap(page, 'Continue')
   await tap(page, 'Preview plan')
+  await tap(page, 'Skip assessment')
   await page.goBack()
   await expect(page.getByLabel('Goal weight')).toBeVisible()
   await page.goBack()
@@ -162,6 +164,7 @@ test('Forward cannot preview an empty week after editing the schedule', async ({
   await tap(page, 'Athletic Strength & agility')
   await continueThrough(page, ...toSchedule)
   await tap(page, 'Preview plan')
+  await tap(page, 'Skip assessment')
   await page.goBack()
   const selected = page.locator('.week-picker button[aria-pressed=true]')
   for (let i = 0; i < 3; i++) await selected.first().tap()
@@ -220,6 +223,7 @@ test('Explore first offers one short setup and the same beginner workout as guid
   await continueThrough(page, 'Movement preferences')
   await expect(button(page, '15 min')).toHaveAttribute('aria-pressed', 'true')
   await tap(page, 'Review session')
+  await tap(page, 'Skip assessment')
   await expect(page.getByRole('dialog')).toHaveAccessibleName('Before you start')
   await expect(page.locator('.ready')).toContainText('Standing only · No squats or lunges')
   await expect(page.locator('.ready')).toContainText('15 min · Circuit · 2 rounds · 3 moves')

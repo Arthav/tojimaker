@@ -18,6 +18,8 @@ import { Choices, SheetFrame, useApp } from './ui'
 import { arenaPortrait, character } from './experience'
 import { ability, headings, PlanFocus, SetupProgress, SetupQuestion, WeightField } from './SetupQuestion'
 import { nextStep, type Question } from './setupDraft'
+import { AssessmentSheet } from './AssessmentSheet'
+import { assessmentPatch, type Assessment } from './assessment'
 export { ability, WeightField } from './SetupQuestion'
 
 // Setup and later edits use the same conversion, schedule and pace rules.
@@ -132,8 +134,17 @@ function PlanSafety() {
 
 // A workout can start with the four essentials. Expanding the setup keeps
 // those answers and the selected workout, including rest-day confirmation.
-function SetupSheet({ draft, start, save }: { draft: PlanDraft; start?: Workout; save: () => void }) {
+function SetupSheet({
+  draft,
+  start,
+  save,
+}: {
+  draft: PlanDraft
+  start?: Workout
+  save: (results: Assessment) => void
+}) {
   const { data } = useApp()
+  const [assessing, assess] = useState(false)
   const [path, setPath] = useState<Question[]>([start ? 'ability' : 'build'])
   const [timeChosen, chooseTime] = useState(false)
   const title = useRef<HTMLHeadingElement>(null)
@@ -158,10 +169,18 @@ function SetupSheet({ draft, start, save }: { draft: PlanDraft; start?: Workout;
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    if (last) save()
+    if (last) assess(true)
     else next(following)
   }
 
+  if (assessing)
+    return (
+      <AssessmentSheet
+        player={{ ...data, profile: draft.profile }}
+        finish={save}
+        cancel={() => assess(false)}
+      />
+    )
   return (
     <SheetFrame title="Personalize your plan" onBack={path.length > 1 ? back : undefined}>
       <form className={'setup-sheet stage-' + step} onSubmit={submit}>
@@ -236,11 +255,12 @@ export function ProfileEditor({ start, reviewing = false }: { start?: Workout; r
     weights,
     adjustment,
   } = draft
-  function applyPlan() {
+  function applyPlan(results?: Assessment) {
     if (!p.days.length || p.days.length > 6) return
     const choice =
       start && changed && start === scheduled(data.profile, today) ? scheduled(profile, today) : start
-    update({ profile, weights, adjustment, hold: data.hold && !reviewing })
+    const assessed = results ? assessmentPatch({ ...data, profile }, today, results) : {}
+    update({ profile, weights, adjustment, hold: data.hold && !reviewing, ...assessed })
     if (choice && !data.active && !data.hold) {
       open({ kind: 'ready', id: choice, restDay: choice === 'flow' && start !== 'flow' })
       return

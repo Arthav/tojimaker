@@ -1,12 +1,13 @@
-import { useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { preload } from 'react-dom'
 import { PlayerArt } from './Awakening'
-import { Check, Frown, HeartPulse, Meh, Pencil, Smile, Timer } from 'lucide-react'
+import { Check, ChevronDown, Frown, HeartPulse, Meh, Pencil, Smile, Timer } from 'lucide-react'
 import { moves, workoutName, type Move } from './catalog'
 import { clock, pretty } from './dates'
-import { adaptation, completedWork, finish, prescription } from './engine'
+import { adaptation, completedWork, finish, planForDay, prescription } from './engine'
 import {
   setCount,
+  intervalTime,
   ratings,
   isHold,
   perSide,
@@ -17,16 +18,18 @@ import {
 import { feedback } from './sound'
 import { arenaPortrait, experience, levelAt, nextSessionXP, xpGain } from './experience'
 import { performanceText } from './Program'
-import { SheetFrame, useApp } from './ui'
+import { targetText } from './strength'
+import { nextSets, shortHoldCount, targetReason } from './setReview'
+import { revealInSheet, SheetFrame, useApp } from './ui'
 
 function ReviewEntry({ entry, index }: { entry: PerformanceEntry; index: number }) {
   const [edit, setEdit] = useState(false)
   const name = moves[entry.move][0]
-  const label = name + ' · Set ' + entry.set
+  const label = name + ', Set ' + entry.set
   if (!entry.reps)
     return (
       <p>
-        {name} · {performanceText(entry)}
+        {name}, {performanceText(entry)}
       </p>
     )
   if (!edit)
@@ -34,11 +37,11 @@ function ReviewEntry({ entry, index }: { entry: PerformanceEntry; index: number 
       <button
         type="button"
         className="set-review"
-        aria-label={'Edit ' + name + ' · ' + performanceText(entry)}
+        aria-label={'Edit ' + name + ', ' + performanceText(entry)}
         onClick={() => setEdit(true)}
       >
         <span>
-          {name} · {performanceText(entry)}
+          {name}, {performanceText(entry)}
         </span>
         <Pencil size={15} />
       </button>
@@ -81,10 +84,26 @@ function ReviewEntry({ entry, index }: { entry: PerformanceEntry; index: number 
   )
 }
 
+function correctedSets(state: Active, form: FormData) {
+  return state.entries?.map((entry, i) =>
+    form.has('reps-' + i)
+      ? {
+          ...entry,
+          reps: Number(form.get('reps-' + i)),
+          load: entry.load ? Number(form.get('load-' + i)) : undefined,
+        }
+      : entry,
+  )
+}
+
 export function Feedback({ state }: { state: Active }) {
   const { data, update, today, open, xp } = useApp()
   const [rating, setRating] = useState<Rating>()
   const [difficult, flag] = useState<Move>()
+  const [hardMoves, setHardMoves] = useState<Move[]>([])
+  const [reviewed, review] = useState(state.entries)
+  const formRef = useRef<HTMLFormElement>(null)
+  const shortHolds = shortHoldCount(state.entries)
   const [sets, record] = useState<Partial<Record<Move, { reps?: string; load?: string }>>>({})
   const [note, setNote] = useState('')
   const icons = { easy: Smile, right: Meh, hard: Frown, pain: HeartPulse }
@@ -93,6 +112,83 @@ export function Feedback({ state }: { state: Active }) {
   const day = state.finishedOn ?? today
   const next = rating && prescription(data, state, day, rating, chosen)
   const unit = data.profile.unit
+  const adjustable = state.plan.exercises.filter((move) =>
+    reviewed?.some((entry) => entry.move === move && (entry.reps || entry.held || entry.timed)),
+  )
+  // Preview the same journal entry that Save will create, including corrections.
+  const changes = useMemo(() => {
+    if (
+      !strength &&
+      rating &&
+      (rating === 'right' || rating === 'easy') &&
+      state.intervals &&
+      !state.lighter &&
+      !state.swaps?.length &&
+      !chosen &&
+      completedWork(state)
+    ) {
+      const draft = finish(data, state, today, rating, '')
+      const plan = planForDay({ ...data, ...draft }, state.plan.id, today)
+      return state.plan.exercises.flatMap((move, i) => {
+        const prior = intervalTime(state.plan, i)
+        const slot = plan.exercises.indexOf(move)
+        const spans = state.intervals!.filter((s) => s.move === move)
+        if (slot < 0 || spans.length !== state.plan.rounds || spans.some((s) => s.seconds <= prior))
+          return []
+        const seconds = intervalTime(plan, slot)
+        if (seconds <= prior) return []
+        return [
+          {
+            move,
+            text: plan.rounds + ' × ' + seconds + 's',
+            reason: 'You beat the ' + prior + 's timer in every round.',
+          },
+        ]
+      })
+    }
+    if (
+      !rating ||
+      rating === 'pain' ||
+      !strength ||
+      !reviewed ||
+      state.lighter ||
+      state.swaps?.length ||
+      chosen
+    )
+      return []
+    const draft = finish(
+      data,
+      { ...state, entries: reviewed },
+      today,
+      rating,
+      '',
+      undefined,
+      undefined,
+      hardMoves,
+    )
+    const log = draft.history![0]
+    return Array.from(nextSets({ ...data, ...draft }, log, today)).flatMap(([move, { target }]) => {
+      const reason = targetReason(log, move, target)
+      const prior = state.plan.targets?.[state.plan.exercises.indexOf(move)]
+      if (
+        !reason ||
+        !prior ||
+        (!hardMoves.includes(move) &&
+          !reviewed.some(
+            (s) => s.move === move && (s.reps ?? s.held ?? s.timed) !== (prior.reps ?? prior.seconds!),
+          ))
+      )
+        return []
+      return [{ move, text: targetText(move, target), reason }]
+    })
+  }, [data, state, strength, today, rating, reviewed, chosen, hardMoves])
+  useLayoutEffect(() => {
+    if (!rating) return
+    const content = formRef.current?.querySelector<HTMLElement>(
+      hardMoves.length ? '.set-adjustments' : '.set-adjustments, .effort-choice[open]',
+    )
+    if (content) revealInSheet(content)
+  }, [rating, hardMoves])
   // Prepare the artwork while the player rates the session. Credit still depends on the saved log.
   if (completedWork(state) && !data.hold && !rating) {
     const potential = levelAt(xp.xp + nextSessionXP(xp.days))
@@ -117,16 +213,8 @@ export function Feedback({ state }: { state: Active }) {
           load: entry.load ? +entry.load : undefined,
         })
     }
-    const entries = state.entries?.map((e, i) =>
-      form.has('reps-' + i)
-        ? {
-            ...e,
-            reps: Number(form.get('reps-' + i)),
-            load: e.load ? Number(form.get('load-' + i)) : undefined,
-          }
-        : e,
-    )
-    const patch = finish(data, { ...state, entries }, today, rating, note, chosen, numbers)
+    const entries = correctedSets(state, form)
+    const patch = finish(data, { ...state, entries }, today, rating, note, chosen, numbers, hardMoves)
     const gain =
       patch.history?.[0].complete && !patch.hold
         ? xpGain(xp.xp, experience({ history: patch.history, walks: data.walks }, today).xp)
@@ -138,6 +226,7 @@ export function Feedback({ state }: { state: Active }) {
   return (
     <SheetFrame title="Session feedback">
       <form
+        ref={formRef}
         onSubmit={(e) => {
           e.preventDefault()
           save(new FormData(e.currentTarget))
@@ -149,16 +238,20 @@ export function Feedback({ state }: { state: Active }) {
             <b>{workoutName(state.plan.id)}</b>
             <span>
               <Timer size={17} />
-              {strength ? (state.entries?.length ?? 0) + '/' + setCount(state.plan) + ' sets · ' : ''}
-              {clock(state.elapsed)} {day !== today && ' · ' + pretty(day)}
+              {strength
+                ? (state.entries?.length ?? 0) - shortHolds + '/' + setCount(state.plan) + ' sets in '
+                : ''}
+              {clock(state.elapsed)} {day !== today && 'on ' + pretty(day)}
             </span>
           </div>
           {!completedWork(state) && (
             <p className="notice">
-              Partial session ·{' '}
-              {strength
-                ? 'Log every set and finish timed moves for workout credit.'
-                : 'Finish the timed main exercises to count a full workout. Rest breaks are optional.'}
+              Partial session.{' '}
+              {shortHolds
+                ? 'Short holds are saved. Finish every timer and log every set for workout credit.'
+                : strength
+                  ? 'Log every set and finish timed moves for workout credit.'
+                  : 'Finish the timed main exercises to count a full workout. Rest breaks are optional.'}
             </p>
           )}
           <div className="stack">
@@ -167,7 +260,15 @@ export function Feedback({ state }: { state: Active }) {
               {(Object.keys(ratings) as Rating[]).map((k) => {
                 const Icon = icons[k]
                 return (
-                  <button key={k} type="button" aria-pressed={rating === k} onClick={() => setRating(k)}>
+                  <button
+                    key={k}
+                    type="button"
+                    aria-pressed={rating === k}
+                    onClick={() => {
+                      if (rating !== k) setHardMoves([])
+                      setRating(k)
+                    }}
+                  >
                     <Icon size={21} />
                     {ratings[k]}
                   </button>
@@ -175,29 +276,91 @@ export function Feedback({ state }: { state: Active }) {
               })}
             </div>
           </div>
-          {rating && next !== undefined && (!strength || rating === 'pain') && (
+          {rating && next !== undefined && !changes.length && (!strength || rating === 'pain') && (
             <p className="notice" role="status">
               {adaptation(data.profile, next, rating)}
             </p>
           )}
-          {rating && rating !== 'easy' && (
-            <label className="field">
-              Which move should we replace?
-              <select value={chosen ?? ''} onChange={(e) => flag((e.target.value as Move) || undefined)}>
-                <option value="">Keep all moves</option>
-                {state.plan.exercises.map((m) => (
-                  <option value={m} key={m}>
-                    {moves[m][0]}
-                  </option>
-                ))}
-              </select>
-              <small>This preference is saved until you restore the move in your plan.</small>
-            </label>
+          {strength &&
+            rating &&
+            rating !== 'pain' &&
+            !state.swaps?.length &&
+            !state.lighter &&
+            adjustable.length > 0 && (
+              <details
+                key={rating}
+                className="limits effort-choice"
+                open={rating === 'hard'}
+                onToggle={(event) => {
+                  if (event.currentTarget.open) revealInSheet(event.currentTarget)
+                }}
+              >
+                <summary>
+                  {rating === 'hard' ? 'What felt too hard?' : 'Adjust individual exercises'}
+                  <small>
+                    {hardMoves.length
+                      ? hardMoves.length + ' selected'
+                      : rating === 'hard'
+                        ? 'All'
+                        : 'Optional'}
+                  </small>
+                  <ChevronDown size={16} />
+                </summary>
+                {rating !== 'hard' && <p>Select any exercises that need an easier target.</p>}
+                <div className="effort-options" role="group" aria-label="Exercises to ease">
+                  {rating === 'hard' && (
+                    <button
+                      type="button"
+                      aria-pressed={!hardMoves.length}
+                      onClick={() => setHardMoves([])}
+                    >
+                      {!hardMoves.length && <Check size={15} />}Whole workout
+                    </button>
+                  )}
+                  {adjustable.map((move) => (
+                    <button
+                      type="button"
+                      key={move}
+                      aria-pressed={hardMoves.includes(move)}
+                      onClick={() =>
+                        setHardMoves(
+                          hardMoves.includes(move)
+                            ? hardMoves.filter((m) => m !== move)
+                            : [...hardMoves, move],
+                        )
+                      }
+                    >
+                      {hardMoves.includes(move) && <Check size={15} />}
+                      {moves[move][0]}
+                    </button>
+                  ))}
+                </div>
+              </details>
+            )}
+          {changes.length > 0 && (
+            <section className="set-adjustments" aria-label="Next targets" aria-live="polite">
+              <h3>Next targets</h3>
+              {changes.map(({ move, text, reason }) => (
+                <div key={move}>
+                  <b>{moves[move][0]}</b>
+                  <strong>{text}</strong>
+                  <p>{reason}</p>
+                </div>
+              ))}
+            </section>
           )}
           {strength ? (
             !!state.entries?.length && (
               <details
                 className="limits"
+                onInput={(event) => {
+                  const form = event.currentTarget.closest('form')!
+                  review(
+                    event.currentTarget.querySelector(':invalid')
+                      ? undefined
+                      : correctedSets(state, new FormData(form)),
+                  )
+                }}
                 onInvalid={(e) => {
                   e.currentTarget.open = true
                 }}
@@ -228,7 +391,7 @@ export function Feedback({ state }: { state: Active }) {
                   return (
                     <div key={move} className="stack">
                       <b>{name}</b>
-                      {prev && <small>Last time · {performanceText(prev)}</small>}
+                      {prev && <small>Last time {performanceText(prev)}</small>}
                       <div className="pair">
                         {(['reps', 'load'] as const)
                           .filter((key) => key !== 'load' || !isHold(move))
@@ -259,6 +422,22 @@ export function Feedback({ state }: { state: Active }) {
                 })}
               </div>
             </details>
+          )}
+          {rating && rating !== 'easy' && (
+            <label className="field">
+              Replace a move in future workouts?
+              <select value={chosen ?? ''} onChange={(e) => flag((e.target.value as Move) || undefined)}>
+                <option value="">Keep all moves</option>
+                {state.plan.exercises.map((m) => (
+                  <option value={m} key={m}>
+                    {moves[m][0]}
+                  </option>
+                ))}
+              </select>
+              {chosen && (
+                <small>This preference is saved until you restore the move in your plan.</small>
+              )}
+            </label>
           )}
           <label className="field">
             Session notes <small>Optional</small>

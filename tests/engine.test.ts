@@ -133,6 +133,41 @@ test('all four skill paths need confirmed practice and honor plan restrictions w
   assert.ok(skillList.every((m) => node(m).reason?.includes('on hold')))
 })
 
+test('exercise levels distinguish confirmed skills from measured workouts and plan settings', () => {
+  const data = fresh(day)
+  data.profile.level = 'Advanced'
+  const push = () => skillTree(data, day)[0]
+  assert.equal(push().current, undefined)
+  assert.equal(push().next?.level, 1)
+  const knee = timedPlan('ignition', { ...profile, level: 'Intermediate' }, 0)
+  const full = advance(begin(knee), sequence(knee), 1500)
+  const log = finish(data, full, day, 'right', '', undefined, [{ move: 'knee', reps: 8, unit: 'kg' }])
+    .history![0]
+  data.history = [
+    { ...log, complete: false },
+    { ...log, rating: 'pain' },
+    { ...log, day: shift(day, 1) },
+    { ...log, sets: undefined },
+    { ...log, sets: [{ move: 'push', reps: 12, unit: 'kg' }] },
+  ]
+  assert.equal(push().training, undefined)
+  data.history.push(log)
+  assert.equal(push().training?.level, 2)
+  assert.equal(push().current, undefined)
+  assert.equal(push().nodes[1].done, false)
+  data.practice = [{ move: 'wall', unit: 'kg', day }]
+  assert.equal(push().current?.level, 1)
+  assert.equal(push().next?.move, 'knee')
+  data.profile.upper = 0
+  assert.match(push().next!.reason!, /limit/)
+  data.practice = skillList.map((move) => ({ move, day, unit: 'kg' }))
+  data.practice.unshift({ move: 'wall', unit: 'kg', day, reps: 6 })
+  for (const branch of skillTree(data, day)) {
+    assert.equal(branch.current?.level, branch.nodes.length)
+    assert.equal(branch.next, undefined)
+  }
+})
+
 test('records compare measured matching sets, preserve same-day order and ignore false completions', () => {
   const history = [8, 9, 9, 11].map(
     (reps) =>

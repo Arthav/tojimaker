@@ -2,7 +2,15 @@
 
 A mobile-first fitness web app for adults. Choose a build to set your training focus. **Switch artwork** changes your character without changing the workout. The arena takes on your build’s color, and Home shows the character and outfit you’ve equipped. The opening is silent and respects reduced motion.
 
-First-time setup has five screens. Choose a build, a starting point, a training focus, equipment and movement limits, then a weekly schedule. **Returning** starts you with easier strength targets and shorter intervals after a break. **Keep it varied** follows your build’s usual rotation. Choose a particular focus to train it first and every third scheduled session after that. Your player name is optional.
+First-time setup starts with five questions. Choose a build, a starting point, a training focus, equipment and movement limits, then a weekly schedule. **Returning** starts you with easier strength targets and shorter intervals after a break. **Keep it varied** follows your build’s usual rotation. Choose a particular focus to train it first and every third scheduled session after that. Your player name is optional.
+
+**Fitness assessment** opens automatically before the first plan preview, including during quick setup. Try a short set at each available level of push-ups, squats, core and pull-ups. Confirm a fixed bar for pull-ups. Choose **Comfortable** after completing the displayed reps or hold with control. Stop at the last comfortable level or choose **Too hard**. If the first step is too hard, your plan uses an alternative. You can skip one activity or the whole assessment. Skipped activities keep their existing plan settings.
+
+On **Your starting levels**, enter the reps or seconds you can comfortably manage in one set of each variation. For goblet squats, use the weight you tested. A recent effort is enough. Leave a field blank to use the short trial. Retaking one activity clears its estimate and leaves the others intact. In guided setup, results stay in the tab until you save your plan. The app records the trial as practice. Your estimate earns no workout credit, XP, personal records or level-ups.
+
+For example, enter 20 comfortable knee push-ups and a 20-minute full-body circuit starts with **2 sets of 12**. The app starts at 60% rounded down, within 1–20 bodyweight reps, 1–12 weighted reps or 10–45 seconds. Each exercise starts with one set. A capacity of at least twice the short trial allows two sets, and four times the trial allows three, within the session’s time budget. Lighter sessions can reduce those targets. These are starting rules for the app.
+
+After the first workout, logged sets and feedback determine the next targets. Meeting every target for an exercise on a Too easy day or two consecutive qualifying days can add a set if time allows. When adding a set, the app holds reps or time steady. Hard sessions can reduce both. **Skills** keeps your assessed capacity separate from your latest logged result.
 
 Review your actual first workout, including exercises, sets, reps, time, equipment and rest intervals. Use **Back** to change an answer before saving. **Adjust individual movements**, program length and **Track weight** are optional. Unsaved weight entries clear on refresh. See [the research behind setup](docs/onboarding-research.md).
 
@@ -48,12 +56,29 @@ Localhost, previews and the public site each have separate browser storage. Open
 - Choose **Exercise guide** to search all 48 demonstrations or open a workout and tap a movement. Cards share lightweight previews. While a video loads, a still of that movement and written instructions remain visible. **Retry demo** reloads a failed clip in place. Each silent clip has replay, scrubbing, half speed and a form check. Reduced motion waits for a tap to play.
 - **Adjust today only** lets you shorten a session or leave the dumbbells out. These changes keep your normal plan and cannot increase your next workout’s pace.
 - Review the plan and equipment, then choose a planned session, a lighter session or a rest day. Expand **Warm-up** and **Cooldown** to see the demos. Six minutes of gradual movement lead into the workout. Afterward, take four minutes to slow down and stretch three areas trained that day. A side change has its own timer. Pause for more time, or skip a movement that feels uncomfortable.
-- **Circuits** cycle through each move once per round. Bodyweight and core workouts use this format, with timed holds and logged reps. **Straight sets** group the sets of each exercise in dumbbell strength workouts. Your current equipment, ability and movement limits determine the format automatically.
+- **Circuits** cycle through each move once per round and skip moves that have finished all their sets. When counts vary, the preview shows the sets per exercise. Bodyweight and core workouts use this format, with timed holds and logged reps. **Straight sets** group the sets of each exercise in dumbbell strength workouts. Your current equipment, ability and movement limits determine the format automatically.
 - Adjust your actual reps and tap **Log set**. Log the weight of one dumbbell and count alternating reps per side. Rest starts automatically. Skip rest or add 30 seconds as needed. The next rep-based set waits for input. Practice, swaps and switching away pause the workout. Reopen an unfinished session from Home.
-- **Progression** uses each exercise’s most recent sets. Two sets of 8 at the same load can earn a target of 9. Results of 12 and 7 against a target of 8 keep that target. Two comfortable days with every set at 12 at the same weight can earn a small, optional increase. Review and correct individual sets before saving feedback. See the [app comparisons, evidence and exact rules](docs/strength-research.md).
+- **Progression** uses actual results for each exercise. For a goal of 2 × 12 knee push-ups, log 12 on the first set and 8 on the second if that’s what you did. Under the same session budget the next target becomes 2 × 8. Complete both sets and rate the workout Just right to build to 2 × 9. The app keeps the target after one set falls a single rep short, then lowers it if you miss again on another comparable training day within 28 days. Two comfortable days with every set at 12 at the same weight can earn a small, optional weight increase. See the [background on strength training](docs/strength-research.md).
+- **Session feedback** lets you correct your entries in **Review sets** before saving. Choose **Too hard** and select specific exercises to ease, or leave **Whole workout** selected. Other ratings let you adjust individual exercises too. Marking an exercise hard interrupts its challenge progress. Replacing a movement in your plan is a separate choice.
+- **Next targets** shows adjustments for short sets. Your summary looks ahead four weeks for the next scheduled occurrence of each exercise. Open **Why these targets?** in the workout preview to compare your last sets with the new goals. A missed target doesn’t lower your confirmed skill level.
+- If you stop a timed hold early, choose **Log** with the elapsed seconds. The app keeps the actual time for planning and lowers the next timer to match, with a 10-second minimum. Short holds count as partial work. Skipping a set leaves it unlogged.
 - **Cardio** uses timed circuits. **Recovery** is a single guided mobility sequence. In mixed workouts, holds and conditioning stay timed. Complete every main set or interval for credit. You can skip rest. Partial sessions keep their entries and notes. A flagged movement is replaced until restored in **Personalize myself**. Pain pauses the plan for review.
 - Choose a 4-, 8- or 12-week program. Each completed training day counts once. Rest and missed days never advance the phase. Partial, lighter, swapped and recovery sessions never trigger increases. Set an optional walking goal and review the weekly totals in **Progress**.
 - Weight entries support kg and lb. The chart, goal distance and weekly averages use actual entries. Weight does not determine fitness. The food diary uses manually entered calories and optional protein. Water is tracked in ml. The app does not prescribe calorie deficits or target weights.
+
+## Beating a target
+
+For a goal of 2 × 8, logging 12 and 12 earns 2 × 12, 12 and 10 earns 2 × 10, and 12 and 8 earns 2 × 9. This assumes a complete workout rated Just right or Too easy, comparable resistance and the same time budget. Targets stop at 20 bodyweight reps, 12 weighted reps or 8 per side. A higher rep count alone never unlocks a level.
+
+Tap **+5s** during a timed set or cardio interval to extend it up to 45 seconds. Only elapsed work counts. Extend every round of an activity to raise its next target. Each future cardio station still lasts one minute including rest. Extra seconds cannot make up for skipping another movement. Recovery stays gentle.
+
+## Training volume
+
+Open **Progress** and choose **Today**, **This week**, **This month** or **All time**. Weeks start on Monday. Weekly changes compare the same weekdays in each week. **See all** opens the searchable activity list. Select a movement for daily totals, set history, best performances for that period and the next scheduled target when available. Activities with levels also show progress toward the next challenge.
+
+Only completed workouts increase the workout count. Logged sets include partial work, practice and successful challenges. Assessments never count as volume. Reps per side count both sides. Weight lifted uses actual reps and external weight, converted to your chosen unit. Paired lifts count two dumbbells and goblet squats count one.
+
+Workout time includes warm-up, breaks and cooldown. Hold time, main intervals and walking are tracked separately. Older timed workouts count each recorded sample once. A completed circuit can supply interval times from its plan, but the app never guesses which exercises filled an older partial or swapped session.
 
 ## Levels and quests
 
@@ -85,9 +110,19 @@ Level 1 takes 100 XP. Each next level costs 25 XP more, with excess carrying ove
   <img src="docs/record.png" width="30%" alt="New chair stand record in the workout summary">
 </p>
 
-**Skills** has 14 steps across push-ups, squats, core and pull-ups. Open a step to watch the movement and see its requirements. Confirm **Mark comfortable** after you can do it comfortably with control. The next step respects your plan limits and equipment. Confirm access to a fixed bar on the pull-up path. Training holds pause practice. To undo a milestone, start with the most recently completed step on that path.
+**Skills** tracks separate levels for push-ups, squats, core and pull-ups. For example, push-ups go from wall (1) to knee (2), standard (3) and diamond (4). Each exercise guide on these paths shows the variation’s level.
 
-Log an optional practice set when marking a skill or return later to log another set. Practice stays separate from workout credit, XP, difficulty and streaks. Plan changes preserve previous milestones.
+Each workout uses your highest confirmed variation in the matching exercise slot. Without a confirmation, **Training level** uses the main variation from your latest measured regular workout in the last 28 days. Lighter sessions, swaps and reported movement difficulties are excluded. Otherwise your profile supplies the starting exercises. Selecting a fixed bar in Skills enables assisted hangs in pulling slots. Movement limits, equipment, substitutions and easier days take priority. Short sessions still have fewer slots. Changing levels never rewrites a session already underway.
+
+Between workouts, open **Skills** to assess a skipped activity or retake an individual assessment. A retake can raise or lower that level and restarts challenge progress for that activity. Earlier records and all other levels stay intact. You can also choose **Mark comfortable** on an available step. Your highest confirmed step since the last assessment becomes your level. An easier session won’t lower it. Training holds pause practice. To undo a manual milestone, start with the highest confirmed step on that path.
+
+**Level-up challenges** appear on Home, in Skills and in the latest qualifying workout summary. Meet every set target for the current variation on two distinct days in the last 28 days. Repetition sets need at least 10 reps each, or 3 for negative pull-ups. Holds require the full timer. Rate both workouts Just right or Too easy. Incomplete, lighter, swapped, painful or difficult attempts interrupt the run. Skills shows progress toward the next trial.
+
+Accept when ready. Try one set of the next move and enter the actual result. The goal is three reps, one rep for negative or full pull-ups, or ten seconds for holds. Enter the weight for a goblet squat. Confirm comfortable, pain-free control to promote. The next matching workout starts at a target capped by your trial result. You can defer, or record a miss and qualify again after another successful day. Reporting pain pauses training.
+
+These thresholds are app defaults. For technique and gradual progression, see [Mayo Clinic’s guidance](https://www.mayoclinic.org/healthy-lifestyle/fitness/in-depth/weight-training/art-20045842). The app relies on your feedback to assess control.
+
+**Wall push-up endurance** counts 50 total reps across completed workouts. It’s independent of promotions. Practice entries and challenges stay separate from workout credit, character XP and streaks. Backups retain milestones and retry dates.
 
 Open **Personal records** in Skills or Progress for the monthly report, exercise charts and set history. Your first result sets a baseline. A higher rep count at the same resistance or a heavier weight at the same reps earns a record. Strength records compare the best matching set from each session. Timed circuits still require matching intervals. Practice has its own comparisons. Partial sessions, pain reports, unmeasured holds and dumbbell sets missing reps or weight are excluded. Resistance comparisons use tenths of a pound so a switch between 5 kg and 11 lb keeps the same history.
 
@@ -131,17 +166,20 @@ The new form cues draw on the [ACE pull-up guide](https://www.acefitness.org/res
 | --- | --- |
 | [src/catalog.ts](src/catalog.ts) | Exercise instructions, movements, workout templates and rotations |
 | [src/engine.ts](src/engine.ts) | Plan selection, timekeeping, adaptation and journal calculations |
-| [src/strength.ts](src/strength.ts), [src/SetControls.tsx](src/SetControls.tsx) | Exercise targets, set logging, rest and progression from actual performance |
+| [src/volume.ts](src/volume.ts), [src/TrainingStats.tsx](src/TrainingStats.tsx) | Volume totals, weekly comparisons and activity charts |
+| [src/strength.ts](src/strength.ts), [src/SetControls.tsx](src/SetControls.tsx), [src/setReview.ts](src/setReview.ts) | Exercise targets, set logging, next scheduled targets and explanations based on actual performance |
 | [src/model.ts](src/model.ts) | Local data, versioning and import validation |
 | [src/Profile.tsx](src/Profile.tsx) | Body and training preferences |
 | [src/SetupQuestion.tsx](src/SetupQuestion.tsx), [src/setupDraft.ts](src/setupDraft.ts) | Shared setup questions, progress, navigation and draft storage |
+| [src/AssessmentSheet.tsx](src/AssessmentSheet.tsx), [src/assessment.ts](src/assessment.ts) | First-time assessment, individual retakes and starting levels for the preview and saved plan |
 | [src/Onboarding.tsx](src/Onboarding.tsx), [src/journey.css](src/journey.css) | First-open questions and personalized preview |
 | [src/MediaImage.tsx](src/MediaImage.tsx), [vite.config.ts](vite.config.ts) | Opening portraits and shared thumbnails generated from the original artwork at build time |
 | [src/Awakening.tsx](src/Awakening.tsx), [src/awakening.css](src/awakening.css) | Arena, character artwork, build colors and motion |
 | [src/experience.ts](src/experience.ts), [src/Level.tsx](src/Level.tsx), [src/level.css](src/level.css) | Experience calculation, quest status, rank and level rewards |
 | [src/Victory.tsx](src/Victory.tsx), [src/victory.css](src/victory.css) | Workout and walk results, level and rank reveals, outfit preview and replay |
 | [src/chapters.css](src/chapters.css) | Shared styling for training, journal, quests and progress |
-| [src/progression.ts](src/progression.ts), [src/Skills.tsx](src/Skills.tsx), [src/Records.tsx](src/Records.tsx), [src/skills.css](src/skills.css) | Milestones, rank portraits, practice logs and personal records |
+| [src/progression.ts](src/progression.ts), [src/Skills.tsx](src/Skills.tsx), [src/Records.tsx](src/Records.tsx), [src/skills.css](src/skills.css) | Exercise selection, milestones, rank portraits, practice logs and personal records |
+| [src/readiness.ts](src/readiness.ts), [src/Challenges.tsx](src/Challenges.tsx) | Training-day checks, level-up trials and wall push-up endurance |
 | [src/sound.tsx](src/sound.tsx), [src/cues.json](src/cues.json) | Interaction sounds, device volume and mute |
 | [src/Session.tsx](src/Session.tsx), [src/Guide.tsx](src/Guide.tsx), [src/coaching.ts](src/coaching.ts) | Player, demos, cues and substitutions |
 | [src/Feedback.tsx](src/Feedback.tsx), [src/Program.tsx](src/Program.tsx) | Feedback, walking, program progress and workout summary |

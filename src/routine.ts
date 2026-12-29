@@ -86,7 +86,9 @@ export function supportMoves(id: Workout, exercises: Move[], p: Profile) {
   const warmup = Array.from(new Set<Prep>([firstMove, ...preferred, ...prep])).slice(0, 3)
   const canUseFloor =
     !p.standing &&
-    exercises.some((m) => ['bridge', 'plank', 'dog', 'bug', 'push', 'knee', 'press'].includes(m))
+    exercises.some((m) =>
+      ['bridge', 'plank', 'kneel', 'dog', 'bug', 'push', 'diamond', 'knee', 'press'].includes(m),
+    )
   const suitable = (m: Stretch) => {
     if (m === 'hipStretch') return canUseFloor
     if (m === 'quadStretch')

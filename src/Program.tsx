@@ -3,13 +3,15 @@ import { useState } from 'react'
 import { ChevronRight, Footprints, Trophy } from 'lucide-react'
 import { moves, workoutName } from './catalog'
 import { clock, pretty, shift, weekday } from './dates'
-import { adaptation, makePlan, minutes, program, scheduledFor, upcoming, weeklyStreak } from './engine'
+import { adaptation, planForDay, minutes, program, scheduledFor, upcoming, weeklyStreak } from './engine'
 import { setCount, type Data, type Log, type PerformanceEntry } from './model'
 import { Heading, SheetFrame, useApp } from './ui'
 import { ResultActions, Victory } from './Victory'
 import { experience, xpGain, type Gain } from './experience'
 import { NewRecords } from './Records'
 import { feedback } from './sound'
+import { ChallengeOffers } from './Challenges'
+import { nextSets, shortHoldCount, targetReason } from './setReview'
 
 export function performanceText(set: PerformanceEntry) {
   return [
@@ -20,19 +22,13 @@ export function performanceText(set: PerformanceEntry) {
     set.load && (set.set ? loadText(set.move, set.load, set.unit) : set.load + ' ' + set.unit),
   ]
     .filter(Boolean)
-    .join(' · ')
+    .join(', ')
 }
 export function SetReport({ log, showNext = false }: { log: Log; showNext?: boolean }) {
   const { data, today } = useApp()
   const targets =
-    showNext &&
-    log.plan.targets &&
-    !data.hold &&
-    log.complete &&
-    !log.swapped &&
-    !log.lighter &&
-    !log.difficult
-      ? makePlan(log.plan.id, data.profile, data.adjustment, data.history, today)
+    showNext && log.plan.targets && !data.hold && !log.swapped && !log.lighter && !log.difficult
+      ? nextSets(data, log, today)
       : undefined
   if (!log.sets?.length) return null
   if (!log.plan.targets)
@@ -40,7 +36,7 @@ export function SetReport({ log, showNext = false }: { log: Log; showNext?: bool
       <div>
         {log.sets.map((s, i) => (
           <p key={i}>
-            {moves[s.move][0]} · {performanceText(s)}
+            {moves[s.move][0]}, {performanceText(s)}
           </p>
         ))}
       </div>
@@ -49,18 +45,26 @@ export function SetReport({ log, showNext = false }: { log: Log; showNext?: bool
     <div className="set-report">
       {Array.from(new Set(log.sets.map((s) => s.move))).map((move) => {
         const sets = log.sets!.filter((s) => s.move === move)
-        const next = targets?.targets?.[targets.exercises.indexOf(move)]
+        const forecast = targets?.get(move)
+        const next = forecast?.target
+        const reason = next && targetReason(log, move, next)
         return (
           <div key={move}>
             <b>{moves[move][0]}</b>
             {sets.map((s) => (
               <span key={s.slot + '-' + s.set}>{performanceText(s)}</span>
             ))}
-            {next && (
-              <small>
-                Next time · {targetText(move, next)}
-                {next.reason === 'load' ? ' if comfortable' : ''}
-              </small>
+            {next && (log.complete || reason) && (
+              <>
+                <small>
+                  Next time {targetText(move, next)}
+                  {next.reason === 'load' ? ' if comfortable' : ''}
+                </small>
+                {reason && next.reason !== 'add' && <span className="target-reason">{reason}</span>}
+                {forecast?.date && reason && next.reason !== 'add' && (
+                  <span>Scheduled for {pretty(forecast.date)}</span>
+                )}
+              </>
             )}
           </div>
         )
@@ -329,7 +333,7 @@ export function Summary({ day, gain }: { day?: string; gain?: Gain }) {
     log.day < today &&
     due !== 'flow' &&
     !data.history.some((entry) => entry.day === today && entry.complete)
-      ? { date: today, plan: makePlan(due, data.profile, data.adjustment, data.history, today) }
+      ? { date: today, plan: planForDay(data, due, today) }
       : upcoming(data, today)
   const count = data.history.filter((l) => l.complete).length
   const streak = weeklyStreak(data.history, today)
@@ -359,9 +363,9 @@ export function Summary({ day, gain }: { day?: string; gain?: Gain }) {
           <div className="scoreboard">
             <b className="display">{workoutName(log.plan.id)}</b>
             <span>
-              {clock(log.seconds)} logged ·{' '}
+              {clock(log.seconds)} logged,{' '}
               {log.plan.targets
-                ? (log.sets?.length ?? 0) + '/' + setCount(log.plan) + ' sets'
+                ? (log.sets?.length ?? 0) - shortHoldCount(log.sets) + '/' + setCount(log.plan) + ' sets'
                 : log.workSeconds === undefined
                   ? log.plan.level
                   : clock(log.workSeconds) + ' main work'}
@@ -377,24 +381,26 @@ export function Summary({ day, gain }: { day?: string; gain?: Gain }) {
             <p className="notice">Workout XP is awarded once per day.</p>
           )}
           {!data.hold && log.complete && <NewRecords log={log} />}
+          {log.complete && data.history[0] === log && <ChallengeOffers earned={log} />}
           {!log.complete && !data.hold && (
             <p>Partial sessions stay in your history. They don’t earn streaks or increase difficulty.</p>
           )}
           {!data.hold && (
             <div className="stack">
               <span className="over">
-                {p.finished ? 'Program complete' : 'Next training day · ' + pretty(next.date)}
+                {p.finished ? 'Program complete' : 'Next training day on ' + pretty(next.date)}
               </span>
               <h3>
-                {workoutName(next.plan.id)} · {minutes(next.plan)} min
+                {workoutName(next.plan.id)} ({minutes(next.plan)} min)
               </h3>
               <p>
-                {next.plan.targets
-                  ? planText(next.plan)
+                {next.plan.targets || next.plan.durations
+                  ? planText(next.plan).replaceAll(' · ', ', ')
                   : adaptation(data.profile, data.adjustment, 'right')}
               </p>
               {!log.plan.targets &&
                 !next.plan.targets &&
+                !next.plan.durations &&
                 log.plan.id !== 'flow' &&
                 !log.lighter &&
                 next.plan.work !== log.plan.work && (

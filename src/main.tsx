@@ -15,6 +15,9 @@ import type { Workout } from './catalog'
 import { character, equipped, experience } from './experience'
 import { SoundButton, useInteractionFeedback, pendingFeedback } from './sound'
 import { Skills, SkillSheet, Evolution } from './Skills'
+import { ChallengeSheet } from './Challenges'
+import { AssessmentSheet } from './AssessmentSheet'
+import { assessmentPatch } from './assessment'
 import { RecordSheet } from './Records'
 import { localDay } from './dates'
 import { weeklyStreak } from './engine'
@@ -32,6 +35,7 @@ import { Onboarding, setupMode } from './Onboarding'
 import { clearSetupDraft, readSetupDraft } from './setupDraft'
 import { MealLog, Nutrition, WaterLog, WeightLog } from './Journal'
 import Progress, { Streak } from './Progress'
+import { VolumeSheet } from './TrainingStats'
 import { Alerts, Hold, Safety, Settings } from './Settings'
 import './styles.css'
 import './features.css'
@@ -243,10 +247,24 @@ function App() {
           {sheet?.kind === 'workout' && <Details id={sheet.id} />}
           {sheet?.kind === 'level' && <LevelSheet />}
           {sheet?.kind === 'skill' && <SkillSheet key={sheet.move} move={sheet.move} />}
+          {sheet?.kind === 'challenge' && <ChallengeSheet key={sheet.move} move={sheet.move} />}
+          {sheet?.kind === 'assess' && (
+            <AssessmentSheet
+              player={data}
+              family={sheet.family}
+              cancel={() => open(null)}
+              finish={(result) => {
+                update(assessmentPatch(data, today, result))
+                open(null)
+                toast('Assessment saved for future workouts')
+              }}
+            />
+          )}
           {sheet?.kind === 'evolution' && (
             <Evolution fromLevel={sheet.fromLevel} showUnlock={sheet.showUnlock} />
           )}
           {sheet?.kind === 'records' && <RecordSheet series={sheet.series} />}
+          {sheet?.kind === 'volume' && <VolumeSheet move={sheet.move} period={sheet.period} />}
           {sheet?.kind === 'session' && data.active && (
             <Session state={data.active} launch={sheet.launch} settings={sheet.settings} />
           )}

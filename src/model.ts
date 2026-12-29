@@ -83,6 +83,7 @@ const performance = z.object({
   set: z.int().min(1).max(3).optional(),
   timed: z.int().positive().max(60).optional(),
   plannedSeconds: z.int().min(10).max(45).optional(),
+  extraSeconds: z.int().min(1).max(35).optional(),
   held: z.int().min(1).max(999).optional(),
   reps: z.int().positive().max(999).optional(),
   load: z.number().positive().max(999).optional(),
@@ -114,6 +115,8 @@ const plan = z
       })
       .optional(),
     work: z.int().min(10).max(50),
+    // Optional per-movement times keep a minute per cardio station.
+    durations: z.array(z.int().min(15).max(45)).length(5).optional(),
     rounds: z.int().min(1).max(4),
     exercises: z.array(move).min(3).max(5),
     level: z.enum(levels),
@@ -121,8 +124,10 @@ const plan = z
   })
   .refine((p) => {
     if (p.targets && p.targets.length !== p.exercises.length) return false
+    if (p.durations && (p.targets || !['rush', 'tempo'].includes(p.id))) return false
     const circuit = p.layout?.format === 'circuit' && !!p.targets
-    const shortCircuit = circuit && p.layout?.minutes === 15 && p.rounds === 2
+    const shortCircuit =
+      circuit && p.layout?.minutes === 15 && (p.rounds === 2 || p.exercises.length === 3)
     if (p.exercises.length !== (shortCircuit ? 3 : 5)) return false
     if (!p.layout) return true
     if (p.layout.format === 'straight' && !p.targets) return false
@@ -131,7 +136,8 @@ const plan = z
     if (!p.targets && p.layout.minutes !== 10 + p.rounds * p.exercises.length) return false
     if (p.layout.format === 'mobility' && p.rounds !== 1) return false
     if (circuit && p.layout.minutes === 15 && p.rounds > 2) return false
-    if (circuit && !p.targets!.every((t) => t.sets === p.rounds)) return false
+    // An exercise can finish early. Every round must still have work to do.
+    if (circuit && Math.max(...p.targets!.map((t) => t.sets)) !== p.rounds) return false
     return new Set(p.layout.cooldown).size === 3 && new Set(p.layout.warmup).size === 3
   })
   .refine(
@@ -141,10 +147,17 @@ const plan = z
         (t, i) => !!t.seconds === isTimed(p.exercises[i]) && (!t.load || weighted(p.exercises[i])),
       ),
   )
+// Actual main intervals, including interrupted and swapped movements. Older
+// journals have only a total work clock, so the breakdown remains optional.
+const intervals = z
+  .array(z.object({ index: z.int().nonnegative(), move, seconds: z.int().positive().max(60) }))
+  .optional()
 const active = z
   .object({
     plan,
     entries: z.array(performance).max(15).optional(),
+    intervals,
+    extraSeconds: z.int().min(1).max(35).optional(),
     index: z.int().nonnegative(),
     left: z.int().min(0).max(240),
     elapsed: z.int().min(0).max(86400),
@@ -164,7 +177,22 @@ const active = z
     return index < 0 || (index < finish.length && s.left <= finish[index].seconds)
   })
   .refine((s) => {
-    if (!s.plan.targets) return !s.entries?.length
+    if (!s.plan.targets) {
+      if (s.entries?.length) return false
+      if (!s.extraSeconds) return true
+      const station = (s.index - 3) / 2
+      const slot = station % s.plan.exercises.length
+      const seconds = (s.plan.durations?.[slot] ?? s.plan.work) + s.extraSeconds
+      return (
+        !!s.intervals &&
+        ['rush', 'tempo'].includes(s.plan.id) &&
+        Number.isInteger(station) &&
+        station >= 0 &&
+        station < s.plan.rounds * s.plan.exercises.length &&
+        seconds <= 45 &&
+        s.left <= seconds
+      )
+    }
     // A paused backup may contain gaps, but cannot pre-log later sets or log a set twice.
     const slots = setOrder(s.plan.targets, s.plan.layout?.format)
     let last = -1
@@ -174,7 +202,10 @@ const active = z
       last = index
     }
     const current = slots[(s.index - 3) / 2]
-    if (current && s.left > (s.plan.targets[current.slot]?.seconds ?? 0)) return false
+    const limit = (current && s.plan.targets[current.slot]?.seconds) || 0
+    const extended = limit + (s.extraSeconds ?? 0)
+    if (s.extraSeconds && (!limit || extended > 45)) return false
+    if (current && s.left > extended) return false
     return (s.workSeconds ?? 0) <= 45 * Math.max(0, Math.floor((s.index - 3) / 2) + 1)
   })
 const meal = z.object({
@@ -185,7 +216,20 @@ const meal = z.object({
   kcal: z.int().min(0).max(30000),
   protein: z.number().min(0).max(2000),
 })
-const practice = performance.extend({ day })
+const practice = performance.extend({
+  day,
+  challenge: z.literal(true).optional(),
+  // The journal grows newest-first. A retake starts a fresh training baseline
+  // even when a previous workout was logged earlier on the same day.
+  assessment: z
+    .object({
+      workouts: z.int().nonnegative(),
+      comfortable: z.boolean(),
+      // Keep reported capacity separate from the trial that was actually performed.
+      capacity: z.int().positive().max(999).optional(),
+    })
+    .optional(),
+})
 const entry = z.object({
   day,
   plan,
@@ -196,9 +240,12 @@ const entry = z.object({
   adjustment,
   workSeconds: z.int().nonnegative().max(1000).optional(),
   difficult: move.optional(),
+  // A one-session effort rating is independent of permanent replacements.
+  hardMoves: z.array(move).min(1).max(5).optional(),
   lighter: z.boolean().optional(),
   swapped: z.boolean().optional(),
   sets: z.array(performance).max(15).optional(),
+  intervals,
 })
 export const schema = z
   .object({
@@ -216,6 +263,8 @@ export const schema = z
     history: z.array(entry),
     // Practice is separate from timed sessions and never awards workout credit.
     practice: z.array(practice).optional(),
+    // A missed challenge needs another training day before it is offered again.
+    retryAfter: z.partialRecord(move, day).optional(),
     bar: z.boolean().optional(),
     outfit: z.enum(['E', 'D', 'C', 'B', 'A', 'S']).optional(),
     saved: z.array(workout),
@@ -309,6 +358,25 @@ export const weighted = (move: Move) => ['press', 'goblet', 'deadlift', 'row', '
 export const isHold = (move: Move) => ['brace', 'plank', 'kneel', 'hang'].includes(move)
 export const setCount = (plan: Plan) => plan.targets?.reduce((n, t) => n + t.sets, 0) ?? 0
 
+export const intervalTime = (plan: Plan, slot: number) => plan.durations?.[slot] ?? plan.work
+export function fullIntervals(
+  session: Pick<Log, 'plan' | 'workSeconds' | 'intervals'>,
+  elapsed: number,
+) {
+  const { plan, intervals, workSeconds } = session
+  const required = plan.exercises.reduce((n, _, i) => n + intervalTime(plan, i), 0) * plan.rounds
+  if (elapsed < required || (workSeconds ?? elapsed) < required) return false
+  if (!intervals) return true
+  // Swaps can split one interval between two movements. Extra work on one
+  // station must never replace missing work on a different station.
+  const spent = new Map<number, number>()
+  for (const span of intervals) spent.set(span.index, (spent.get(span.index) ?? 0) + span.seconds)
+  for (let i = 0; i < plan.rounds * plan.exercises.length; i++) {
+    if ((spent.get(3 + i * 2) ?? 0) < intervalTime(plan, i % plan.exercises.length)) return false
+  }
+  return true
+}
+
 // Count each scheduled set exactly once. Reps can never be inferred from elapsed time.
 export function hasSetEvidence(plan: Plan, entries: PerformanceEntry[] = [], swapped = false) {
   if (!plan.targets || entries.length !== setCount(plan)) return false
@@ -325,9 +393,11 @@ export function hasSetEvidence(plan: Plan, entries: PerformanceEntry[] = [], swa
       if (!duration || e.reps || e.load || (e.held && e.timed)) return false
       // A player can swap back to the same move at a different duration. Older
       // journals only recorded the final target and the actual completed time.
-      if (e.plannedSeconds !== undefined && e.plannedSeconds !== duration) return false
+      const extra = e.extraSeconds ?? 0
+      if (extra && (!e.plannedSeconds || duration > 45)) return false
+      if (e.plannedSeconds !== undefined && e.plannedSeconds + extra !== duration) return false
       if (!earlier || (!e.plannedSeconds && e.move === plan.exercises[slot])) {
-        if (duration !== t.seconds) return false
+        if (duration - extra !== t.seconds) return false
       }
     } else if (!e.reps || e.timed || e.held || (weighted(e.move) ? !e.load : !!e.load)) return false
     return true

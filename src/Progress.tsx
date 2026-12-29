@@ -5,6 +5,7 @@ import { moves, workoutName } from './catalog'
 import { ProgramCard, SetReport } from './Program'
 import { LevelStrip } from './Level'
 import { RecordPreview } from './Records'
+import { VolumePreview } from './TrainingStats'
 import { clock, daysBetween, pretty, shift } from './dates'
 import { adaptation, weeklyStreak, weightWindows } from './engine'
 import { formatWeight, ratings } from './model'
@@ -243,6 +244,7 @@ export default function Progress() {
           </button>
         </div>
       )}
+      <VolumePreview />
       <ProgramCard report />
       <RecordPreview />
       <WeightTrend />
@@ -271,6 +273,9 @@ export default function Progress() {
                 {log.note && <p className="note">{log.note}</p>}
                 {log.lighter && <p>Lighter session</p>}
                 {log.swapped && <p>Used an alternative exercise</p>}
+                {log.hardMoves && (
+                  <p>Felt too hard — {log.hardMoves.map((m) => moves[m][0]).join(', ')}</p>
+                )}
                 {log.difficult && <p>Found difficult · {moves[log.difficult][0]}</p>}
                 <SetReport log={log} showNext={i === 0} />
                 {xp.earned.has(log) && <p className="log-xp">+{xp.earned.get(log)} XP</p>}

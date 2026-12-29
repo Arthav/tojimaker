@@ -404,10 +404,18 @@ a {
 .branch + .branch {
   border-top: 1px solid var(--edge);
 }
+.branch-summary {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 7px 12px;
+  align-items: center;
+  font-size: 14px;
+  margin-bottom: 16px;
+}
 .branch-title {
+  grid-column: 1/-1;
   justify-content: space-between;
   color: var(--skill);
-  margin-bottom: 16px;
 }
 .branch-title h3 {
   font:
@@ -421,7 +429,54 @@ a {
   font-size: 13px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-  color: #cccbd4;
+  color: var(--skill);
+  text-align: right;
+}
+.confirmed-step,
+.training-step,
+.step-link,
+.guide-level {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-weight: 800;
+}
+.confirmed-step svg {
+  color: #75e8bb;
+}
+.training-step {
+  grid-column: 1;
+}
+.training-step span,
+.confirmed-step span,
+.step-link span,
+.guide-level {
+  color: #b3c3df;
+  font-size: 13px;
+  font-weight: 650;
+}
+.guide-level strong {
+  color: white;
+}
+.step-link {
+  grid-column: 2;
+  grid-row: 2;
+  color: var(--skill);
+  min-height: 40px;
+  text-align: left;
+}
+.branch-title + .step-link {
+  grid-column: 1/-1;
+  justify-self: start;
+}
+.step-link:hover {
+  text-decoration: underline;
+}
+.node[aria-current='step'] .node-ring {
+  box-shadow:
+    0 0 0 3px var(--card),
+    0 0 0 5px #75e8bb;
 }
 .nodes {
   display: flex;
@@ -508,6 +563,79 @@ a {
   color: #d5d4dd;
   font-size: 13px;
 }
+.challenge-offers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 278px), 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+.challenge-offer,
+.skill-goal {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.challenge-offer {
+  width: 100%;
+  padding: 13px 15px;
+  background: #312a28;
+  border: 1px solid #745233;
+  border-radius: 12px;
+  text-align: left;
+  color: #ffcd80;
+}
+.challenge-offer:hover {
+  background: #423427;
+}
+.challenge-offer > span {
+  flex: 1;
+}
+.challenge-offer small {
+  display: block;
+  color: #faf3e7;
+  font-size: 13px;
+}
+.branch .challenge-offer,
+.skill-goal {
+  margin-top: 18px;
+}
+.skill-goal {
+  flex-wrap: wrap;
+  gap: 5px 10px;
+  font-size: 13px;
+}
+.skill-goal small {
+  width: 100%;
+  color: #bdcbe2;
+  font-size: 13px;
+}
+.skill-goal span {
+  color: var(--skill);
+  margin-left: auto;
+}
+.endurance svg {
+  color: #ffcd80;
+}
+.endurance progress {
+  width: 100%;
+  accent-color: var(--skill);
+  height: 6px;
+}
+.trial-intro {
+  display: grid;
+  gap: 5px;
+  line-height: 1.5;
+  font-size: 14px;
+}
+.trial-intro strong {
+  color: #ffcd80;
+}
+/* Leave the first result field below the sticky dialog title on short phones. */
+#trial-result {
+  scroll-margin-block-start: 92px;
+}
 .skill-status {
   display: flex;
   flex-wrap: wrap;
@@ -583,8 +711,14 @@ a {
     --diameter: clamp(53px, 16vw, 80px);
     padding: 16px 0 18px;
   }
-  .branch-title {
+  .branch-summary {
     margin-bottom: 12px;
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .step-link {
+    grid-area: auto;
+    justify-self: start;
   }
   .branch-title h3 {
     font-size: 17px;

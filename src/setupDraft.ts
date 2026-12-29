@@ -1,6 +1,7 @@
 import { useLayoutEffect, useState } from 'react'
 import { z } from 'zod'
 import { setupChoices, type Profile } from './model'
+import { assessmentDraft, type Assessment } from './assessment'
 
 // Optional follow-ups share a progress marker with their parent question.
 export const quickQuestions = ['ability', 'equipment', 'movement', 'minutes'] as const
@@ -50,6 +51,7 @@ const draft = z.object({
   selected: z.boolean(),
   timeChosen: z.boolean(),
   choices: setupChoices,
+  assessment: assessmentDraft.optional(),
 })
 
 export function readSetupDraft() {
@@ -78,6 +80,7 @@ export function useSetupSteps(
   selected: boolean,
   timeChosen: boolean,
   profile: Profile,
+  assessment?: Assessment,
 ) {
   const [id] = useState(() => restored?.id ?? Date.now())
   const [{ step, question }, setPosition] = useState(() => ({
@@ -105,11 +108,14 @@ export function useSetupSteps(
   useLayoutEffect(() => {
     try {
       const choices = setupChoices.parse(profile)
-      sessionStorage.setItem(key, JSON.stringify({ id, guided, selected, timeChosen, choices }))
+      sessionStorage.setItem(
+        key,
+        JSON.stringify({ id, guided, selected, timeChosen, choices, assessment }),
+      )
     } catch {
       // The browser history still works for this visit.
     }
-  }, [id, guided, selected, timeChosen, profile])
+  }, [id, guided, selected, timeChosen, profile, assessment])
 
   function next(to = nextGuidedStep(question)) {
     const target = { step: step + 1, question: to }

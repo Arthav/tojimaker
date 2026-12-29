@@ -194,7 +194,8 @@ export function RecordSheet({ series }: { series?: string }) {
   const list = records(data, today)
   const currentSet = list.find((s) => s.key === selected)
   const workouts = data.history.filter((l) => eligible(l, today))
-  const practice = data.practice?.filter((p) => p.day <= today) ?? []
+  const practice =
+    data.practice?.filter((p) => p.day <= today && p.assessment?.comfortable !== false) ?? []
   const months = [
     ...new Set(
       [today, ...workouts.map((l) => l.day), ...practice.map((p) => p.day)].map((d) => d.slice(0, 7)),

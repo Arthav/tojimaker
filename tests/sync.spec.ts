@@ -37,6 +37,7 @@ test('saving a profile dismisses the automatic prompt in another tab', async ({ 
   await page.getByRole('button', { name: /^Intermediate/ }).click()
   await continueThrough(page, ...toSessionLength, 'Session length', 'Training days')
   await page.getByRole('button', { name: 'Save plan' }).click()
+  await page.getByRole('button', { name: 'Skip assessment' }).click()
   await expect(other.getByRole('dialog')).toHaveCount(0)
   await expect(other.getByRole('button', { name: /^Personalize myself/ })).toContainText('Intermediate')
 })

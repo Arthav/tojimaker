@@ -1,5 +1,5 @@
 import { portrait, type Build } from './catalog'
-import { hasSetEvidence, type Data, type Log } from './model'
+import { fullIntervals, hasSetEvidence, type Data, type Log } from './model'
 
 export const ranks = [
   { letter: 'E', at: 1, tint: '#ff765f' },
@@ -74,14 +74,7 @@ export function eligible(log: Log, today: string) {
       log.rating !== 'pain' &&
       hasSetEvidence(log.plan, log.sets, log.swapped)
     )
-  const required = log.plan.work * log.plan.exercises.length * log.plan.rounds
-  return (
-    log.day <= today &&
-    log.complete &&
-    log.rating !== 'pain' &&
-    log.seconds >= required &&
-    (log.workSeconds ?? log.seconds) >= required
-  )
+  return log.day <= today && log.complete && log.rating !== 'pain' && fullIntervals(log, log.seconds)
 }
 
 // Rebuild XP from the local journal. No separate balance to double-credit on import or reload.

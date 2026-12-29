@@ -31,6 +31,7 @@ test('the selected athlete carries through setup, reload and the daily quest off
   await expect(page.locator('.setup-art img')).toHaveAttribute('src', portrait)
   await continueThrough(page, ...toSchedule.slice(1))
   await button(page, 'Preview plan').click()
+  await button(page, 'Skip assessment').click()
   await button(page, 'Save my plan').click()
   await expect(page.locator('.hero-art')).toHaveAttribute('src', portrait)
   await expect(page.locator('.hero')).toContainText('Earn +100 XP')

@@ -13,8 +13,10 @@ import {
 } from 'lucide-react'
 import { shift, pretty } from './dates'
 import { minutes } from './engine'
-import type { Workout } from './catalog'
+import type { Move, Workout } from './catalog'
+import type { Period } from './volume'
 import type { Skill } from './progression'
+import type { Family } from './assessment'
 import type { experience, Gain, Rank } from './experience'
 import { feedback, pendingFeedback } from './sound'
 import { setCount, type Data, type Meal, type Plan, type Update } from './model'
@@ -23,8 +25,11 @@ export const pages = ['Home', 'Workouts', 'Skills', 'Nutrition', 'Progress'] as 
 export type Page = (typeof pages)[number]
 export type Sheet =
   | { kind: 'skill'; move: Skill }
+  | { kind: 'challenge'; move: Skill }
+  | { kind: 'assess'; family: Family }
   | { kind: 'evolution'; fromLevel?: boolean; showUnlock?: boolean }
   | { kind: 'records'; series?: string }
+  | { kind: 'volume'; move: Move; period: Period }
   | { kind: 'profile'; start?: Workout; reviewing?: boolean; automatic?: boolean }
   | { kind: 'workout'; id: Workout }
   | { kind: 'ready'; id: Workout; restDay?: boolean }
@@ -93,6 +98,18 @@ export function Meta({ plan }: { plan: Plan }) {
     </div>
   )
 }
+// Native scrollIntoView does not account for the sticky sheet actions.
+export function revealInSheet(content: HTMLElement | null) {
+  const dialog = content?.closest('dialog')
+  if (!dialog || !content) return
+  const header = dialog.querySelector('.sheet-title')?.getBoundingClientRect()
+  const footer = dialog.querySelector('.sheet-foot')?.getBoundingClientRect()
+  if (!header || !footer) return
+  const rect = content.getBoundingClientRect()
+  const distance = Math.min(rect.bottom - footer.top + 12, rect.top - header.bottom - 12)
+  if (distance > 0) dialog.scrollTop += distance
+}
+
 export function SheetFrame({
   title,
   children,
