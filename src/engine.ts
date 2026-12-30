@@ -1,4 +1,12 @@
-import { patterns, rotations, standing, workouts, type Move, type Workout } from './catalog'
+import {
+  patterns,
+  rotations,
+  standing,
+  workouts,
+  type Move,
+  type Pattern,
+  type Workout,
+} from './catalog'
 import { advanceStrength, strengthStages, targetsFor } from './strength'
 import { daysBetween, localDay, shift, weekday } from './dates'
 import {
@@ -18,6 +26,7 @@ import {
 } from './model'
 import { substitutions } from './coaching'
 import { skillChoices } from './progression'
+import { analytics, tryBatch, type Analytics } from './analytics'
 import { warmupStages, cooldownStages, supportMoves, type Stage, type Format } from './routine'
 export type { Stage } from './routine'
 
@@ -44,15 +53,35 @@ export function scheduledFor(data: Data, day: string): Workout {
   return data.restDays?.[day] ? 'flow' : scheduled(data.profile, day)
 }
 
+function patternLimit(pattern: Pattern, p: Profile) {
+  if (pattern === 'chest' || pattern === 'arms') return p.upper
+  return ['legs', 'lateral', 'hips', 'speed'].includes(pattern) ? p.lower : 2
+}
+
 export function timedPlan(
   id: Workout,
   p: Profile,
   adjustment: number,
   choicesBySkill: ReturnType<typeof skillChoices> = {},
+  engine: Analytics | null = analytics,
 ): Plan {
   const recovery = id === 'flow'
   const base = recovery ? 0 : levels.indexOf(p.level)
-  const rank = Math.max(0, base + (adjustment < 0 ? -1 : 0))
+  const slots = workouts[id].patterns
+  let selectedSlots
+  if (engine) {
+    const input = [base, adjustment, Number(recovery), Number(p.dumbbells)]
+    for (const pattern of slots) {
+      input.push(
+        patternLimit(pattern, p),
+        Number(pattern === 'arms' || pattern === 'back'),
+        Number(patterns[pattern].length > 3),
+        Number(!!choicesBySkill[pattern]),
+      )
+    }
+    selectedSlots = tryBatch(engine, 'selection', input)
+  }
+  const rank = selectedSlots?.[0] ?? Math.max(0, base + (adjustment < 0 ? -1 : 0))
   const gentleMoves: Partial<Record<Move, Move>> = {
     squat: 'hinge',
     sit: 'lift',
@@ -64,20 +93,22 @@ export function timedPlan(
     dog: 'reach',
   }
   const exercises: Move[] = []
-  for (const pattern of workouts[id].patterns) {
+  for (const [index, pattern] of slots.entries()) {
     const choices: readonly Move[] = patterns[pattern]
-    const limit = ['chest', 'arms'].includes(pattern)
-      ? p.upper
-      : ['legs', 'lateral', 'hips', 'speed'].includes(pattern)
-        ? p.lower
-        : 2
-    const weighted =
-      p.dumbbells &&
-      limit === 2 &&
-      (rank > 0 || pattern === 'arms' || pattern === 'back') &&
-      adjustment >= 0 &&
-      choices[3]
-    const normal = choicesBySkill[pattern] || weighted || choices[Math.min(rank, limit)] || choices[0]
+    let normal: Move
+    if (selectedSlots) {
+      const choice = selectedSlots[index + 2]
+      normal = choice === -1 ? choicesBySkill[pattern]! : (choices[choice] ?? choices[0])
+    } else {
+      const limit = patternLimit(pattern, p)
+      const lift =
+        p.dumbbells &&
+        limit === 2 &&
+        (rank > 0 || pattern === 'arms' || pattern === 'back') &&
+        adjustment >= 0 &&
+        choices[3]
+      normal = choicesBySkill[pattern] || lift || choices[Math.min(rank, limit)] || choices[0]
+    }
     const selected = p.gentle ? (gentleMoves[normal] ?? normal) : normal
     const candidate = p.standing ? (standing[selected] ?? selected) : selected
     const move = p.easier?.includes(candidate) ? substitutions(candidate, p, exercises)[0] : candidate
@@ -93,15 +124,22 @@ export function timedPlan(
         : move,
     )
   }
-  const work = recovery ? 20 : Math.max(15, Math.min(45, 25 + base * 5 + adjustment * 5))
+  const work =
+    selectedSlots?.[1] ?? (recovery ? 20 : Math.max(15, Math.min(45, 25 + base * 5 + adjustment * 5)))
   const rounds = recovery ? 1 : (p.minutes - 10) / exercises.length
   return { id, work, exercises, rounds, level: levels[rank], build: p.build }
 }
 
 // Use the same saved skills for every preview and start. Existing sessions
 // retain their original exercises, targets and cursor until they finish.
-export function planForDay(data: Data, id: Workout, today: string, profile = data.profile) {
-  return makePlan(id, profile, data.adjustment, data.history, today, false, { ...data, profile })
+export function planForDay(
+  data: Data,
+  id: Workout,
+  today: string,
+  profile = data.profile,
+  engine: Analytics | null = analytics,
+) {
+  return makePlan(id, profile, data.adjustment, data.history, today, false, { ...data, profile }, engine)
 }
 
 export function makePlan(
@@ -112,19 +150,62 @@ export function makePlan(
   today = localDay(),
   lighter = false,
   player?: Data,
+  engine: Analytics | null = analytics,
 ): Plan {
   const choices = player ? skillChoices(player, id, today, lighter) : undefined
-  const plan = timedPlan(id, p, adjustment, choices)
+  const plan = timedPlan(id, p, adjustment, choices, engine)
   const timed = id === 'flow' || id === 'tempo' || id === 'rush'
-  const format: Format =
-    id === 'flow'
+  const straight = !timed && id !== 'core' && plan.exercises.some(weighted)
+  const input = [
+    Number(id === 'flow'),
+    Number(timed),
+    Number(straight),
+    p.minutes,
+    plan.exercises.length,
+    plan.work,
+  ]
+  if ((id === 'rush' || id === 'tempo') && !lighter && adjustment >= 0 && !p.returning) {
+    for (const move of plan.exercises) {
+      const last = history.find(
+        (l) =>
+          l.day <= today &&
+          (l.plan.id === 'rush' || l.plan.id === 'tempo') &&
+          l.plan.exercises.includes(move),
+      )
+      const spans = last?.intervals?.filter((span) => span.move === move)
+      // An invalid latest attempt must block carryover from an older success.
+      if (
+        !last?.complete ||
+        spans?.length !== last.plan.rounds ||
+        last.lighter ||
+        last.swapped ||
+        last.difficult ||
+        daysBetween(last.day, today) > 28 ||
+        !['right', 'easy'].includes(last.rating) ||
+        !fullIntervals(last, last.seconds)
+      ) {
+        input.push(0, 0, 0)
+      } else {
+        input.push(
+          last.plan.work,
+          intervalTime(last.plan, last.plan.exercises.indexOf(move)),
+          Math.min(...spans.map((span) => span.seconds)),
+        )
+      }
+    }
+  }
+  const layout = engine && tryBatch(engine, 'layout', input)
+  const format: Format = layout
+    ? (['circuit', 'straight', 'mobility'] as const)[layout[0]]
+    : id === 'flow'
       ? 'mobility'
-      : !timed && id !== 'core' && plan.exercises.some(weighted)
+      : straight
         ? 'straight'
         : 'circuit'
+  if (layout) plan.rounds = layout[1]
   if (!timed && format === 'circuit') {
     // A short circuit repeats three movements rather than rushing five into each lap.
-    if (p.minutes === 15) {
+    if (layout ? layout[2] === 3 : p.minutes === 15) {
       const quick = {
         ignition: [0, 1, 3],
         forge: [0, 1, 3],
@@ -134,44 +215,35 @@ export function makePlan(
       }
       plan.exercises = quick[id].map((i) => plan.exercises[i])
     }
-    plan.rounds = p.minutes <= 20 ? 2 : 3
+    if (!layout) plan.rounds = p.minutes <= 20 ? 2 : 3
   }
   plan.layout = {
     format,
     minutes: id === 'flow' ? 15 : p.minutes,
     ...supportMoves(id, plan.exercises, p),
   }
-  if ((id === 'rush' || id === 'tempo') && !lighter && adjustment >= 0 && !p.returning) {
+  if (input.length > 6) {
     // Keep the shortest interval sustained in every round of this movement.
-    const durations = plan.exercises.map((move) => {
-      const last = history.find(
-        (l) =>
-          l.day <= today &&
-          (l.plan.id === 'rush' || l.plan.id === 'tempo') &&
-          l.plan.exercises.includes(move),
-      )
-      if (
-        !last?.complete ||
-        !last.intervals ||
-        last.lighter ||
-        last.swapped ||
-        last.difficult ||
-        daysBetween(last.day, today) > 28 ||
-        !['right', 'easy'].includes(last.rating) ||
-        !fullIntervals(last, last.seconds)
-      )
-        return plan.work
-      const spans = last.intervals.filter((span) => span.move === move)
-      if (spans.length !== last.plan.rounds) return plan.work
-      const previous = intervalTime(last.plan, last.plan.exercises.indexOf(move))
-      const sustained = Math.min(...spans.map((span) => span.seconds))
-      if (sustained <= previous && previous === last.plan.work) return plan.work
-      return Math.max(plan.work, Math.min(45, sustained))
-    })
+    const durations = layout
+      ? Array.from(layout.subarray(3))
+      : plan.exercises.map((_, i) => {
+          const offset = 6 + 3 * i
+          const [work, previous, sustained] = input.slice(offset, offset + 3)
+          if (sustained <= previous && previous === work) return plan.work
+          return Math.max(plan.work, Math.min(45, sustained))
+        })
     if (durations.some((seconds) => seconds !== plan.work)) plan.durations = durations
   }
   if (!timed) {
-    plan.targets = targetsFor(plan, p, history, today, lighter || adjustment < 0, player?.practice)
+    plan.targets = targetsFor(
+      plan,
+      p,
+      history,
+      today,
+      lighter || adjustment < 0,
+      player?.practice,
+      engine,
+    )
     if (format === 'circuit') plan.rounds = Math.max(...plan.targets.map((t) => t.sets))
   }
   return plan
@@ -186,6 +258,7 @@ export function lighterPlan(
   history: Log[],
   today: string,
   player?: Data,
+  engine: Analytics | null = analytics,
 ) {
   const single = planned.layout?.format === 'straight' && setCount(planned) < 10
   const minutes = planned.targets && (single || profile.minutes > 20) ? 20 : profile.minutes
@@ -197,6 +270,7 @@ export function lighterPlan(
     today,
     true,
     player,
+    engine,
   )
   if (single) {
     easy.rounds = 1

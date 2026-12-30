@@ -1,8 +1,49 @@
 import { continueThrough, toSessionLength } from './setup'
 import { test, expect } from '@playwright/test'
-import { fresh, storageKey } from '../src/model'
+import { clockKey, fresh, storageKey } from '../src/model'
 import { advance, begin, finish, timedPlan, sequence } from '../src/engine'
 import { localDay } from '../src/dates'
+import { readFile } from 'node:fs/promises'
+
+test('timer checkpoint syncs, exports and resumes without touching the journal', async ({
+  page,
+  context,
+}) => {
+  const data = fresh()
+  data.profile.configured = true
+  const plan = timedPlan('rush', data.profile, 0)
+  data.active = advance(begin(plan), sequence(plan), 363)
+  const initial = JSON.stringify(data)
+  await page.addInitScript(
+    ([key, raw]) => {
+      if (!localStorage.getItem(key)) localStorage.setItem(key, raw)
+    },
+    [storageKey, initial],
+  )
+  await page.clock.install()
+  await page.goto('/')
+  const other = await context.newPage()
+  await other.goto('/')
+  for (const tab of [page, other]) await tab.getByRole('button', { name: 'Resume workout' }).click()
+  await page.getByRole('button', { name: 'Resume', exact: true }).click()
+  await page.clock.runFor(3200)
+  await page.getByRole('button', { name: 'Pause workout' }).click()
+  const timer = await page.getByRole('timer').innerText()
+  await expect(other.getByRole('timer')).toHaveText(timer)
+  const clock = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)!), clockKey)
+  expect(clock.elapsed).toBeGreaterThan(data.active.elapsed)
+  expect(await page.evaluate((k) => localStorage.getItem(k), storageKey)).toBe(initial)
+  await page.reload()
+  await page.getByRole('button', { name: 'Profile and settings' }).click()
+  const file = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Export backup' }).click()
+  const backup = JSON.parse(await readFile(await (await file).path(), 'utf8'))
+  expect(backup.active.elapsed).toBe(clock.elapsed)
+  expect(backup.active.left).toBe(clock.left)
+  await page.reload()
+  await page.getByRole('button', { name: 'Resume workout' }).click()
+  await expect(page.getByRole('timer')).toHaveText(timer)
+})
 
 test('changes made in another tab are visible before any later writes', async ({ page, context }) => {
   await page.goto('/')

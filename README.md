@@ -140,7 +140,9 @@ Tap the character in Skills or open **Level & quests → Character evolution**. 
 
 This is a single-profile app for each browser and site origin. There are no accounts, cloud backups, analytics or health-data API calls. The journal and session state use local storage. Other people with access to the browser profile can read them. Clearing site data or closing a private browsing session can erase progress. In **Profile & data** users can export, import or delete their data. Exported JSON is unencrypted, so keep it private. Restoring a backup replaces the current profile and journal.
 
-The existing `tojimaker.v1` storage key and backup format are retained. New fields are optional. A zero-second completion from an older release keeps its notes and becomes a partial log.
+The existing `tojimaker.v1` storage key and backup format are retained. During a workout, ordinary timer ticks save a small `tojimaker.v1.clock` checkpoint tied to the last saved active session. Stage changes, exercise edits and journal updates save a complete snapshot and clear the checkpoint. Reloads and other tabs validate the checkpoint before applying it. A missing, corrupt or mismatched checkpoint leaves the last complete snapshot usable. Use **Export backup** to get a single file with the latest timer progress. Reading only the main storage key can miss ticks since the last full save.
+
+New fields are optional. A zero-second completion from an older release keeps its notes and becomes a partial log.
 
 Voice and vibration are off by default. When enabled, voice uses the browser speech engine, preferring an installed English voice. Some devices need a network connection for speech. Only built-in exercise names and instructions are spoken. Vibration and screen wake lock depend on browser support.
 
@@ -155,6 +157,59 @@ npm run test:e2e
 ```
 
 The browser suite serves the built project on local ports 4193 and 4194 and launches silent headless Chrome. Chrome must be installed. It checks profile choices, full and partial workouts, swaps, holds, all 48 videos offline, seeking, skill progression, records, rank unlocks, sound cues, local data and backup transfers, tab synchronization, screen widths from 320 to 1440 pixels, simulated phone insets and automated accessibility rules. Mobile layouts are simulated in Chromium. Voice and vibration are mocked during the cue test. Interface sounds use the real Web Audio API with browser output muted.
+
+## Local workout analytics
+
+The browser loads [src/analytics.wasm](src/analytics.wasm) asynchronously. [Rust](rust/src/lib.rs) compares sets and tracks previous records, groups readings by exercise and calculates training volume. The [adaptive planner](rust/src/planner.rs) selects exercise variants, work duration, format, rounds and sustained cardio intervals. The [strength engine](rust/src/strength.rs) allocates sets and determines the next reps, timers, resistance and reason for each target.
+
+TypeScript owns the exercise catalog, skill and equipment restrictions, substitutions, warm-ups, cooldowns, calendar, journal validation and unit conversion. The planner sends numeric observations to Rust in batches. Both paths use the same recent history and skip older skill evidence outside the planning window. The Skills view still counts the entire journal. Plan generation uses TypeScript while the module loads, when WebAssembly is unavailable or after a runtime trap. The offline cache includes the compiled module. Existing sessions resume from their saved plan.
+
+The usual site build uses the supplied binary. To change the Rust code, put Cargo on your PATH and run these commands from the project root. The module was built with Rust 1.92.0 and has no crate dependencies.
+
+```sh
+rustup target add wasm32-unknown-unknown
+npm run build:wasm
+npm test
+npm run test:wasm
+npm run build
+npm run test:e2e
+npm run bench
+npm run bench:planning
+```
+
+Keep the Rust source, lockfile and rebuilt `src/analytics.wasm` together. Custom hosts with a Content Security Policy should allow the same-origin module and WebAssembly compilation as in [vercel.json](vercel.json).
+
+[The benchmark](scripts/benchmark.mjs) uses isolated headless Chrome and synthetic 100- and 1,000-workout journals. It reports median time per call across 31 alternating rounds after eight warm-ups. Analytics timings include preparing inputs, transferring numeric data and rebuilding the complete result. Module initialization is reported separately. Timer timings compare the original whole-journal save with the checkpoint path. They measure synchronous work in the browser, excluding physical disk flushes, React rendering and page startup.
+
+Three runs on Windows with Chrome 160.0.8195.44 gave the following median times in milliseconds. The last column shows the range of paired speedups across those runs. For analytics the baseline is TypeScript and the updated path uses Rust/WASM. The timer change is entirely in TypeScript.
+
+| Workouts | Operation | Baseline (ms) | Updated (ms) | Speedup range |
+| ---: | --- | ---: | ---: | ---: |
+| 100 | Timer save | 0.375 | 0.011 | 32–34× |
+| 100 | Personal records | 0.842 | 0.633 | 1.27–1.33× |
+| 100 | All-time volume | 0.575 | 0.558 | 1.01–1.03× |
+| 1,000 | Timer save | 6.200 | 0.010 | 557–620× |
+| 1,000 | Personal records | 7.650 | 5.600 | 1.35–1.40× |
+| 1,000 | All-time volume | 5.300 | 5.150 | 1.03–1.06× |
+
+The largest journal measured 1,287,967 characters and the corresponding checkpoint measured 810. These measurements used the earlier 23,188-byte module before adding the planner. Absolute times varied with host load. The small differences for volume may be imperceptible. These results cover synthetic strength histories on a desktop browser. They do not predict frame rates or phone performance.
+
+### Adaptive planning and progression
+
+`npm run test:wasm` loads the compiled module before running the existing engine, strength and circuit suites. [Direct parity tests](tests/planning.test.ts) compare complete plans, lighter alternatives, same-day attempts, reassessments, missing sets, exercise-specific difficulty, load changes and cardio carryover. They surface module traps separately from the fallback checks.
+
+`npm run bench:planning` compares optimized TypeScript and WASM in headless Chrome. Each journal contains ten logged sets per workout. The adaptive plan measurement includes skill selection, the Forge workout, warm-up and cooldown selection, and strength progression. The strength measurement isolates the five targets for an existing plan. These timings overlap.
+
+For the initial comparison, the same browser also loaded the original TypeScript planner from Git revision `be35275`. Each of three Chrome 160.0.8195.44 runs rotated the three implementations through eight warm-up and 31 measured rounds. The table shows the median of the three per-run medians in milliseconds per call, including the WASM input and output work. The standalone command measures the two current implementations.
+
+| Workouts | Operation | Original TS | Optimized TS | Rust/WASM |
+| ---: | --- | ---: | ---: | ---: |
+| 100 | Adaptive plan | 0.4833 | 0.0967 | 0.1000 |
+| 100 | Strength targets | 0.0600 | 0.0193 | 0.0167 |
+| 1,000 | Adaptive plan | 3.3667 | 0.1080 | 0.1000 |
+| 1,000 | Strength targets | 0.3000 | 0.0340 | 0.0320 |
+
+Most of the improvement came from bounding skill-history checks, finding the latest, prior-day and most recent measured attempts without sorting, and reusing set validation within one plan. These changes benefit both implementations. The difference between them was under 0.01 ms at each median. The combined module is 30,592 bytes (12.90 kB gzipped) and took 1.0–1.2 ms to initialize after fetching. These desktop measurements exclude rendering and device-specific startup costs.
 
 ## Rebuild the demonstrations
 

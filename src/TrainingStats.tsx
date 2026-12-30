@@ -63,7 +63,10 @@ function Stat({ label, amount }: { label: string; amount: string }) {
 
 function Comparison({ metric, move }: { metric: Metric; move?: Move }) {
   const { data, today } = useApp()
-  const { now, last } = useMemo(() => weeklyChange(data, today, move), [data, today, move])
+  const { now, last } = useMemo(
+    () => weeklyChange(data, today, move),
+    [data.history, data.practice, data.walks, today, move],
+  )
   const delta = last[metric] ? Math.round((now[metric] / last[metric] - 1) * 100) : null
   if (!now[metric] && !last[metric]) return null
   const label = (n: number) => value(metric, n, data.profile.unit)
@@ -103,7 +106,10 @@ export function VolumePreview() {
     totals: t,
     activities,
     byMove,
-  } = useMemo(() => trainingVolume(data, today, startOf(period, today)), [data, today, period])
+  } = useMemo(
+    () => trainingVolume(data, today, startOf(period, today)),
+    [data.history, data.practice, data.walks, today, period],
+  )
   const unit = data.profile.unit
   const normalized = (s: string) => s.toLowerCase().replace(/[-\s]/g, '')
   const list = all
@@ -333,7 +339,7 @@ export function VolumeSheet({ move, period: initial }: { move: Move; period: Per
   const [period, set] = useState(initial)
   const { byMove } = useMemo(
     () => trainingVolume(data, today, startOf(period, today)),
-    [data, today, period],
+    [data.history, data.practice, data.walks, today, period],
   )
   const visits = byMove.get(move)
   const branch = skillTree(data, today).find((b) => b.nodes.some((n) => n.move === move))

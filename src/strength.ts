@@ -3,6 +3,7 @@ import { trialAmount } from './progression'
 import type { Move } from './catalog'
 import type { Stage } from './engine'
 import { daysBetween } from './dates'
+import { analytics, tryBatch, type Analytics } from './analytics'
 import {
   formatWeight,
   hasSetEvidence,
@@ -87,6 +88,16 @@ export function setText(move: Move, t: Target) {
   )
 }
 
+// Check ordering once per batch. Imports can arrive out of order, and in-place
+// edits between calls must invalidate any evidence from a previous prescription.
+function journalContext(history: Log[]) {
+  return {
+    ordered: history.every((log, i) => !i || history[i - 1].day >= log.day),
+    evidence: new Map<Log, boolean>(),
+  }
+}
+type JournalContext = ReturnType<typeof journalContext>
+
 // Strength plans use the same movement limits as circuits. Spend spare sets on lifts first.
 export function targetsFor(
   plan: Plan,
@@ -95,47 +106,79 @@ export function targetsFor(
   today: string,
   lighter: boolean,
   practice?: Practice[],
+  engine: Analytics | null = analytics,
 ) {
-  const prescribe = (move: Move, count: number) =>
-    targetFor(
-      move,
-      count,
+  const context = journalContext(history)
+  const baselines = plan.exercises.map((move) =>
+    practice?.find(
+      (entry) =>
+        (entry.promotion || entry.challenge || entry.assessment?.comfortable) &&
+        entry.move === move &&
+        entry.day <= today,
+    ),
+  )
+  if (engine) {
+    const circuit = plan.layout?.format === 'circuit'
+    const result = batchTargets(
+      engine,
+      plan.exercises,
+      circuit ? plan.rounds : 0,
       p,
       history,
       today,
       lighter,
-      practice?.find(
-        (entry) =>
-          (entry.promotion || entry.challenge || entry.assessment?.comfortable) &&
-          entry.move === move &&
-          entry.day <= today,
-      ),
+      baselines,
+      context,
     )
+    if (result) return result
+  }
+  const prescribe = (move: Move, count: number, index: number) =>
+    targetFromHistory(move, count, p, history, today, lighter, baselines[index], context)
   if (plan.layout?.format === 'circuit')
-    return plan.exercises.map((move) => prescribe(move, plan.rounds))
+    return plan.exercises.map((move, i) => prescribe(move, plan.rounds, i))
   const order = plan.exercises
     .map((_, i) => i)
     .sort((a, b) => Number(isTimed(plan.exercises[a])) - Number(isTimed(plan.exercises[b])))
   const counts = order.map(() => 1)
   for (let i = 0; i < budgets[p.minutes] - order.length; i++) counts[order[i % order.length]]++
-  return plan.exercises.map((move, i) => prescribe(move, counts[i]))
+  return plan.exercises.map((move, i) => prescribe(move, counts[i], i))
 }
 
-function recent(move: Move, history: Log[], today: string) {
-  // Keep the most recent attempt, even if partial. Do not silently promote an older success.
-  return history
-    .filter(
-      (log) =>
-        log.day <= today &&
-        log.plan.targets &&
-        (log.plan.exercises.includes(move) || log.sets?.some((s) => s.move === move)),
+// Only three observations can affect a target. Keep the first log on a tie,
+// even when an imported journal is out of order or the latest attempt is partial.
+function recent(move: Move, history: Log[], today: string, baseline?: Practice, ordered = false) {
+  const since = baseline?.promotion?.workouts ?? baseline?.assessment?.workouts ?? 0
+  let last: Log | undefined, before: Log | undefined, measured: Log | undefined
+  for (let i = 0; i < history.length - since; i++) {
+    const log = history[i]
+    if (
+      log.day > today ||
+      !log.plan.targets ||
+      (before && log.day <= before.day && measured && log.day <= measured.day)
     )
-    .sort((a, b) => b.day.localeCompare(a.day))
+      continue
+    const recorded = log.sets?.some((set) => set.move === move)
+    if (!recorded && !log.plan.exercises.includes(move)) continue
+    if (recorded && (!measured || log.day > measured.day)) measured = log
+    if (!last || log.day > last.day) {
+      before = last
+      last = log
+    } else if (log.day < last.day && (!before || log.day > before.day)) before = log
+    if (ordered && before && measured) break
+  }
+  return { last, before, measured }
 }
 export function lastSet(move: Move, ordinal: number, history: Log[], today: string) {
-  return recent(move, history, today)[0]?.sets?.find((s) => s.move === move && s.set === ordinal)
+  return recent(move, history, today).last?.sets?.find((s) => s.move === move && s.set === ordinal)
 }
-function usable(log: Log, move: Move) {
+function usable(log: Log, move: Move, evidence?: Map<Log, boolean>) {
+  function validSets() {
+    const known = evidence?.get(log)
+    if (known !== undefined) return known
+    const valid = hasSetEvidence(log.plan, log.sets)
+    evidence?.set(log, valid)
+    return valid
+  }
   return (
     log.complete &&
     !log.lighter &&
@@ -143,7 +186,7 @@ function usable(log: Log, move: Move) {
     !log.difficult &&
     !log.hardMoves?.includes(move) &&
     (log.rating === 'easy' || log.rating === 'right') &&
-    hasSetEvidence(log.plan, log.sets)
+    validSets()
   )
 }
 function converted(entry: Pick<PerformanceEntry, 'load' | 'unit'>, unit: Unit) {
@@ -154,6 +197,145 @@ function converted(entry: Pick<PerformanceEntry, 'load' | 'unit'>, unit: Unit) {
 function commonLoad(sets: PerformanceEntry[], unit: Unit) {
   const loads = sets.map((s) => converted(s, unit))
   return loads.every((n) => n === loads[0]) ? loads[0] : undefined
+}
+
+// Send only relevant attempts. Dates, unit rounding and evidence validation
+// stay identical to the journal and XP code. See rust/src/strength.rs for the wire format.
+function batchTargets(
+  engine: Analytics,
+  exercises: Move[],
+  fixed: number,
+  p: Profile,
+  history: Log[],
+  today: string,
+  lighter: boolean,
+  baselines: (Practice | undefined)[],
+  context: JournalContext,
+) {
+  const input = [
+    budgets[p.minutes],
+    fixed,
+    Number(lighter),
+    Number(!!p.returning),
+    Number(p.unit === 'lb'),
+    exercises.length,
+    ...exercises.map((move) => Number(isTimed(move))),
+  ]
+  const { evidence, ordered } = context
+  const ages = new Map<Log, number>()
+  // Several movements often share the same pair of sessions and resistance.
+  // Cache within this batch only, including the journal's exact decimal rounding.
+  const loads = { kg: new Map<number, number>(), lb: new Map<number, number>() }
+  function normalized(entry: Pick<PerformanceEntry, 'load' | 'unit'>) {
+    if (!entry.load) return 0
+    const cache = loads[entry.unit]
+    const saved = cache.get(entry.load)
+    if (saved !== undefined) return saved
+    const value = converted(entry, p.unit) ?? 0
+    cache.set(entry.load, value)
+    return value
+  }
+  let previousPair: { from: string; to: string; days: number } | undefined
+  function gap(from: string, to: string) {
+    if (previousPair?.from === from && previousPair.to === to) return previousPair.days
+    const days = daysBetween(from, to)
+    previousPair = { from, to, days }
+    return days
+  }
+  function age(log: Log) {
+    const cached = ages.get(log)
+    if (cached !== undefined) return cached
+    const days = daysBetween(log.day, today)
+    ages.set(log, days)
+    return days
+  }
+  function attempt(log: Log, move: Move, latest: Log) {
+    const slot = log.plan.exercises.indexOf(move)
+    const target = log.plan.targets![slot]
+    const hard = log.hardMoves?.length ? log.hardMoves.includes(move) : log.rating === 'hard'
+    const scoped = log.rating === 'hard' && !hard && log.complete && !log.lighter && !log.difficult
+    input.push(
+      age(log),
+      log === latest ? 0 : gap(log.day, latest.day),
+      target?.sets ?? 0,
+      target?.reps ?? target?.seconds ?? 0,
+      target ? normalized(target) : 0,
+      Number(log.complete),
+      Number(!!log.lighter),
+      Number(!!log.swapped || log.difficult === move),
+      Number(log.rating === 'pain'),
+      Number(log.rating === 'easy'),
+      Number(hard),
+      Number(scoped),
+      Number(usable(log, move, evidence)),
+      0,
+    )
+    const count = input.length - 1
+    for (const set of log.sets ?? []) {
+      if (set.move !== move) continue
+      input[count]++
+      input.push(
+        Number(set.slot === slot),
+        set.reps ?? 0,
+        set.held ?? 0,
+        set.timed ?? 0,
+        normalized(set),
+      )
+    }
+  }
+  exercises.forEach((move, i) => {
+    const baseline = baselines[i]
+    const { last, before, measured } = recent(move, history, today, baseline, ordered)
+    const promotion = baseline?.promotion
+    const capacity = promotion?.capacity ?? baseline?.assessment?.capacity
+    const first = !last || (baseline && last.day < baseline.day)
+    const load =
+      baseline && (baseline.assessment || promotion) && baseline.load && weighted(move) && !lighter
+        ? (converted(baseline, p.unit) ?? 0)
+        : -1
+    input.push(
+      Number(isHold(move)),
+      Number(weighted(move)),
+      Number(perSide(move)),
+      Number(move === 'hang'),
+      trialAmount(move),
+      capacity ?? 0,
+      promotion ? (promotion.effort === 'limit' ? 2 : 1) : 0,
+      baseline?.held ?? 0,
+      baseline?.reps ?? 0,
+      load,
+      first ? 0 : before ? 2 : 1,
+    )
+    if (!last || first) return
+    // A missed movement still inherits the lowest measured effort on the most recent day it was tried.
+    const prior = measured?.plan.targets?.[measured.plan.exercises.indexOf(move)]
+    let minimum = 0
+    const timed = isTimed(move)
+    for (const set of measured?.sets ?? []) {
+      const amount = timed ? set.held : set.reps
+      if (set.move === move && amount && (!minimum || amount < minimum)) minimum = amount
+    }
+    input.push(prior?.sets ?? 0, prior?.reps ?? prior?.seconds ?? 0, minimum)
+    attempt(last, move, last)
+    if (before) attempt(before, move, last)
+  })
+  const result = tryBatch(engine, 'strength', input)
+  if (!result) return
+  const reasons = ['start', 'add', 'repeat', 'ease', 'load', 'return'] as const
+  return exercises.map((move, i): Target => {
+    const offset = i * 4
+    const sets = result[offset],
+      amount = result[offset + 1],
+      load = result[offset + 2],
+      reason = reasons[result[offset + 3]]
+    return {
+      sets,
+      unit: p.unit,
+      reason,
+      ...(isTimed(move) ? { seconds: amount } : { reps: amount }),
+      ...(load >= 0 && { load: load || undefined }),
+    }
+  })
 }
 
 // The session budget is an upper bound. A comfortable set worth two or four
@@ -191,6 +373,25 @@ export function targetFor(
   today: string,
   lighter = false,
   baseline?: Practice,
+  engine: Analytics | null = analytics,
+): Target {
+  const context = journalContext(history)
+  if (engine) {
+    const result = batchTargets(engine, [move], sets, p, history, today, lighter, [baseline], context)
+    if (result) return result[0]
+  }
+  return targetFromHistory(move, sets, p, history, today, lighter, baseline, context)
+}
+
+function targetFromHistory(
+  move: Move,
+  sets: number,
+  p: Profile,
+  history: Log[],
+  today: string,
+  lighter: boolean,
+  baseline: Practice | undefined,
+  context: JournalContext,
 ): Target {
   const { unit } = p
   const timed = isTimed(move)
@@ -203,13 +404,7 @@ export function targetFor(
     reason: 'ease',
     ...(timed ? { seconds: Math.min(seconds, 20) } : { reps: Math.max(1, reps - 2) }),
   }
-  const since = baseline?.promotion?.workouts ?? baseline?.assessment?.workouts ?? 0
-  const attempts = recent(
-    move,
-    since ? history.slice(0, Math.max(0, history.length - since)) : history,
-    today,
-  )
-  const last = attempts[0]
+  const { last, before, measured } = recent(move, history, today, baseline, context.ordered)
   const capacity = baseline?.promotion?.capacity ?? baseline?.assessment?.capacity
   // Missing capacity keeps the original short trial as the starting target.
   if (baseline && (!last || last.day < baseline.day)) {
@@ -231,7 +426,6 @@ export function targetFor(
   }
   if (!last) return lighter || p.returning ? easy : start
   // Even a return after a break must respect a previously lower capacity.
-  const measured = attempts.find((log) => log.sets?.some((s) => s.move === move))
   for (const log of [last, measured]) {
     if (!log) continue
     const t = log.plan.targets?.[log.plan.exercises.indexOf(move)]
@@ -251,7 +445,7 @@ export function targetFor(
   const prior = last.plan.targets![slot]
   if (!prior || last.swapped || last.difficult === move) return easy
   const entries = last.sets?.filter((s) => s.slot === slot && s.move === move) ?? []
-  const comparable = usable(last, move)
+  const comparable = usable(last, move, context.evidence)
   const hard = last.hardMoves?.length ? last.hardMoves.includes(move) : last.rating === 'hard'
   const incomplete = !last.complete && entries.length < prior.sets
   const lowest = entries.length ? Math.min(...entries.map((s) => s.reps ?? s.held ?? s.timed ?? 0)) : 0
@@ -267,7 +461,6 @@ export function targetFor(
       ...(timed ? { seconds: goal } : { reps: goal }),
     }
   }
-  const before = attempts.find((log) => log.day < last.day)
   // Grow one dimension at a time. A missed target cannot add another set.
   if (capacity) {
     const met = (log: Log) => {
@@ -276,7 +469,7 @@ export function targetFor(
         t &&
         t.sets >= prior.sets &&
         daysBetween(log.day, today) <= 28 &&
-        usable(log, move) &&
+        usable(log, move, context.evidence) &&
         log
           .sets!.filter((e) => e.move === move)
           .every(
@@ -331,7 +524,7 @@ export function targetFor(
     comparable &&
     before &&
     daysBetween(before.day, today) <= 28 &&
-    usable(before, move) &&
+    usable(before, move, context.evidence) &&
     previousGoal?.reps === target &&
     previousGoal.sets === prior.sets &&
     previous.some((s) => s.reps === target - 1) &&
@@ -344,7 +537,7 @@ export function targetFor(
     lowest >= ceiling &&
     before &&
     daysBetween(before.day, last.day) <= 28 &&
-    usable(before, move) &&
+    usable(before, move, context.evidence) &&
     previous.length >= sets &&
     previous.every((s) => (s.reps ?? 0) >= ceiling) &&
     commonLoad(previous, unit) === load

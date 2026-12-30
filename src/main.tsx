@@ -1,4 +1,5 @@
 import { MediaImage } from './MediaImage'
+import { loadAnalytics } from './analytics'
 import { StrictMode, useEffect, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -21,7 +22,7 @@ import { assessmentPatch } from './assessment'
 import { RecordSheet } from './Records'
 import { localDay } from './dates'
 import { weeklyStreak } from './engine'
-import { readData, saveData, storageKey, type Data } from './model'
+import { clockKey, readData, saveData, storageKey, type Data } from './model'
 import { AppContext, pages, type Page, type Sheet } from './ui'
 import Home from './Home'
 import { Details, Workouts } from './Workouts'
@@ -115,8 +116,8 @@ function App() {
     }
     // Read the latest value, since several changes may arrive together after tab suspension.
     const sync = (event: StorageEvent) => {
-      if (event.key !== storageKey && event.key !== null) return
-      const stored = readData()
+      if (event.key !== storageKey && event.key !== clockKey && event.key !== null) return
+      const stored = readData(event.key === clockKey)
       setBlocked(stored.error)
       if (!stored.error) {
         setData(stored.data)
@@ -147,7 +148,7 @@ function App() {
     const timer = setTimeout(() => toast(''), 3500)
     return () => clearTimeout(timer)
   }, [message])
-  const streak = weeklyStreak(data.history, today)
+  const streak = useMemo(() => weeklyStreak(data.history, today), [data.history, today])
   return (
     <AppContext.Provider value={{ data, update, today, open, go, toast, start, xp, look }}>
       {onboarding ? (
@@ -302,6 +303,7 @@ function App() {
   )
 }
 
+void loadAnalytics()
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />

@@ -2,12 +2,19 @@ import { continueThrough, toSessionLength } from './setup'
 import { expect, test, type Page } from '@playwright/test'
 import { moves } from '../src/catalog'
 import { weekNames, weekday } from '../src/dates'
-import { storageKey, type Data } from '../src/model'
+import { clockKey, resumeClock, storageKey, type Data } from '../src/model'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const click = (p: Page, name: string) => button(p, name).click()
-const snapshot = (p: Page): Promise<Data> =>
-  p.evaluate((k) => JSON.parse(localStorage.getItem(k)!), storageKey)
+async function snapshot(p: Page): Promise<Data> {
+  const [journal, clock] = await p.evaluate(
+    (keys) => keys.map((k) => localStorage.getItem(k)),
+    [storageKey, clockKey],
+  )
+  const data: Data = JSON.parse(journal!)
+  if (data.active) data.active = resumeClock(data.active, clock)
+  return data
+}
 async function configure(p: Page, firstVisit = true) {
   await p.goto('/')
   await click(p, firstVisit ? 'Explore first' : 'Close')

@@ -333,18 +333,101 @@ export function fresh(today = localDay()): Data {
     read: '',
   }
 }
-export function readData(): { data: Data; error: boolean } {
+// Timer updates are tied to the exact active session in the last full v1 save.
+// A reset, restore or new stage cannot inherit a previous clock.
+export const clockKey = storageKey + '.clock'
+let persisted: Data | undefined
+let anchor = ''
+// React can flush an older storage event after the next one has arrived.
+// Remember incoming snapshots by identity without retaining past journals.
+// Local edits always create a new top-level object.
+const incomingSnapshots = new WeakSet<Data>()
+
+export function resumeClock(base: Active, saved: string | null, expected = JSON.stringify(base)) {
+  if (!saved) return base
   try {
-    const raw = localStorage.getItem(storageKey)
-    return { data: raw ? schema.parse(JSON.parse(raw)) : fresh(), error: false }
+    const clock = JSON.parse(saved)
+    if (clock.anchor !== expected) return base
+    const { elapsed, left, prepare, workSeconds, intervals } = clock
+    return active.parse({
+      ...base,
+      elapsed,
+      left,
+      ...(prepare !== undefined && { prepare }),
+      ...(workSeconds !== undefined && { workSeconds }),
+      ...(intervals !== undefined && { intervals }),
+    })
   } catch {
+    // A damaged checkpoint must never block access to the intact journal.
+    return base
+  }
+}
+
+export function readData(clockOnly = false): { data: Data; error: boolean } {
+  try {
+    if (clockOnly && persisted?.active) {
+      const saved = localStorage.getItem(clockKey)
+      if (saved) {
+        const next = resumeClock(persisted.active, saved, anchor)
+        if (next !== persisted.active) persisted = { ...persisted, active: next }
+        incomingSnapshots.add(persisted)
+        return { data: persisted, error: false }
+      }
+    }
+    const raw = localStorage.getItem(storageKey)
+    const parsed = raw ? JSON.parse(raw) : null
+    const data = raw ? schema.parse(parsed) : fresh()
+    anchor = data.active ? JSON.stringify(parsed.active) : ''
+    if (data.active) data.active = resumeClock(data.active, localStorage.getItem(clockKey), anchor)
+    persisted = raw ? data : undefined
+    if (persisted) incomingSnapshots.add(persisted)
+    return { data, error: false }
+  } catch {
+    persisted = undefined
     return { data: fresh(), error: true }
   }
 }
+
+function timerOnly(before: Data, after: Data) {
+  const a = before.active,
+    b = after.active
+  return (
+    a &&
+    b &&
+    a.plan === b.plan &&
+    a.index === b.index &&
+    !b.feedback &&
+    a.entries === b.entries &&
+    a.extraSeconds === b.extraSeconds &&
+    (b.elapsed > a.elapsed || (b.prepare ?? 0) < (a.prepare ?? 0)) &&
+    (Object.keys({ ...before, ...after }) as (keyof Data)[]).every(
+      (key) => key === 'active' || before[key] === after[key],
+    )
+  )
+}
+
 export function saveData(data: Data): boolean {
   try {
+    // Storage events already represent durable state. Do not echo them to other tabs.
+    if (persisted === data || incomingSnapshots.has(data)) return true
+    if (persisted && data.active && timerOnly(persisted, data)) {
+      const { elapsed, left, prepare, workSeconds, intervals } = data.active
+      try {
+        localStorage.setItem(
+          clockKey,
+          JSON.stringify({ anchor, elapsed, left, prepare, workSeconds, intervals }),
+        )
+        persisted = data
+        return true
+      } catch {
+        // A near-full store may still fit an in-place replacement of the v1 value.
+      }
+    }
     const encoded = JSON.stringify(data)
     if (localStorage.getItem(storageKey) !== encoded) localStorage.setItem(storageKey, encoded)
+    localStorage.removeItem(clockKey)
+    anchor = data.active ? JSON.stringify(data.active) : ''
+    persisted = data
     return true
   } catch {
     return false

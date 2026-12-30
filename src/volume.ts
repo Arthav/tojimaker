@@ -2,6 +2,7 @@ import { moves, type Move, type Workout } from './catalog'
 import { shift, weekday } from './dates'
 import { planForDay, scheduledFor } from './engine'
 import { eligible } from './experience'
+import { analytics, movement, type Analytics } from './analytics'
 import { intervalTime, kg, perSide, weighted, type Data, type Log, type PerformanceEntry } from './model'
 import { targetText } from './strength'
 
@@ -79,11 +80,30 @@ function workoutReadings(log: Log, complete: boolean) {
   return entries
 }
 
-export function trainingVolume(data: Data, today: string, from = '', until = today) {
+export function trainingVolume(
+  data: Data,
+  today: string,
+  from = '',
+  until = today,
+  engine: Analytics | null = analytics,
+) {
   const totals = blankTotals()
   const byMove = new Map<Move, Visit[]>()
+  let count = 0
+  const sources: Omit<Visit, 'totals'>[] = []
   const within = (day: string) => day >= from && day <= until && day <= today
+  function visit(move: Move, item: Visit) {
+    for (const k of ['reps', 'sets', 'held', 'timed', 'kg'] as const) totals[k] += item.totals[k]
+    const visits = byMove.get(move) ?? []
+    visits.push(item)
+    byMove.set(move, visits)
+  }
   function add(day: string, source: Visit['source'], entries: Reading[]) {
+    if (engine) {
+      sources.push({ day, source, entries })
+      count += entries.length
+      return
+    }
     const groups = new Map<Move, Reading[]>()
     for (const entry of entries) {
       const group = groups.get(entry.move) ?? []
@@ -91,11 +111,7 @@ export function trainingVolume(data: Data, today: string, from = '', until = tod
       groups.set(entry.move, group)
     }
     for (const [move, list] of groups) {
-      const part = measured(list)
-      for (const k of ['reps', 'sets', 'held', 'timed', 'kg'] as const) totals[k] += part[k]
-      const visits = byMove.get(move) ?? []
-      visits.push({ day, source, entries: list, totals: part })
-      byMove.set(move, visits)
+      visit(move, { day, source, entries: list, totals: measured(list) })
     }
   }
   for (const log of data.history) {
@@ -110,6 +126,51 @@ export function trainingVolume(data: Data, today: string, from = '', until = tod
   for (const e of data.practice ?? []) {
     if (!within(e.day) || e.assessment || (!e.held && !e.reps)) continue
     add(e.day, e.challenge ? 'Challenge' : 'Practice', [e])
+  }
+  if (engine && count) {
+    let result: Float64Array
+    try {
+      result = engine('volume', {
+        length: count * 7,
+        write(input) {
+          let i = 0
+          for (let source = 0; source < sources.length; source++) {
+            for (const entry of sources[source].entries) {
+              const { id, volumeFlags } = movement[entry.move]
+              input[i++] = source
+              input[i++] = id
+              input[i++] = entry.reps ?? 0
+              input[i++] = entry.held ?? 0
+              input[i++] = entry.timed ?? 0
+              input[i++] = entry.load ?? 0
+              input[i++] = volumeFlags | (entry.unit === 'lb' ? 2 : 0) | (entry.set ? 4 : 0)
+            }
+          }
+        },
+      })
+    } catch (error) {
+      if (!(error instanceof WebAssembly.RuntimeError || error instanceof RangeError)) throw error
+      return trainingVolume(data, today, from, until, null)
+    }
+    const groups: Visit[] = []
+    let row = 0
+    for (const { day, source, entries } of sources) {
+      for (const entry of entries) {
+        const group = result[row++]
+        if (!groups[group]) {
+          const offset = count + group * 5
+          const part = blankTotals()
+          part.sets = result[offset]
+          part.reps = result[offset + 1]
+          part.held = result[offset + 2]
+          part.timed = result[offset + 3]
+          part.kg = result[offset + 4]
+          groups[group] = { day, source, entries: [], totals: part }
+          visit(entry.move, groups[group])
+        }
+        groups[group].entries.push(entry)
+      }
+    }
   }
   for (const [day, minutes] of Object.entries(data.walks ?? {}))
     if (within(day)) totals.walk += minutes * 60

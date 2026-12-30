@@ -1,6 +1,7 @@
 import { moves, type Move, type Pattern, type Workout } from './catalog'
-import { daysBetween } from './dates'
+import { daysBetween, shift } from './dates'
 import { eligible } from './experience'
+import { analytics, movement, type Analytics } from './analytics'
 import {
   isHold,
   intervalTime,
@@ -30,7 +31,7 @@ export const trialAmount = (move: Move) =>
   isHold(move) ? 10 : ['negative', 'pullup'].includes(move) ? 1 : 3
 
 // Each milestone is a deliberate self-assessment. A workout alone cannot certify form.
-export function skillTree(data: Data, today: string) {
+export function skillTree(data: Data, today: string, planning = false) {
   const p = data.profile
   const practiced = new Map<Move, Practice[]>()
   const assessed = new Set<string>()
@@ -47,9 +48,13 @@ export function skillTree(data: Data, today: string) {
   }
   const sessions = new Map<Move, number>()
   const training = new Map<string, { level: number; source: Log; set: PerformanceEntry }>()
+  // The planner only consults recent working levels. The Skills view still
+  // counts every eligible session and displays older history.
+  const earliest = planning ? shift(today, -28) : ''
   for (const log of data.history) {
-    if (!eligible(log, today)) continue
-    for (const move of new Set(log.plan.exercises)) sessions.set(move, (sessions.get(move) ?? 0) + 1)
+    if (log.day < earliest || !eligible(log, today)) continue
+    if (!planning)
+      for (const move of new Set(log.plan.exercises)) sessions.set(move, (sessions.get(move) ?? 0) + 1)
     // A one-day reduction or swap must not redefine the next regular workout.
     if (log.lighter || log.swapped || log.difficult) continue
     for (const set of log.sets ?? []) {
@@ -141,7 +146,7 @@ export type Branch = ReturnType<typeof skillTree>[number]
 export function skillChoices(data: Data, id: Workout, today: string, lighter = false) {
   const choices: Partial<Record<Pattern, Move>> = {}
   if (data.hold || ['flow', 'tempo', 'rush'].includes(id)) return choices
-  for (const branch of skillTree(data, today)) {
+  for (const branch of skillTree(data, today, true)) {
     const { name, nodes, working } = branch
     const top = working?.level ?? (name === 'Pull-ups' && data.bar ? 1 : 0)
     if (!branch.deferred && (!top || lighter)) continue
@@ -187,24 +192,40 @@ export type Series = {
   best: RecordPoint
 }
 
-export function records(data: Pick<Data, 'history' | 'practice'>, today: string) {
+type Journal = Pick<Data, 'history' | 'practice'>
+type Sample = (set: PerformanceEntry, source: Log | Practice, interval?: number | 'sets') => void
+
+function recordContext(
+  set: PerformanceEntry,
+  interval: number | 'sets' | undefined,
+  metric: Series['metric'],
+) {
+  const time =
+    interval === 'sets' ? 'Strength sets' : interval ? interval + 's interval' : 'Skill practice'
+  if (metric === 'load') return set.reps + (set.reps === 1 ? ' rep' : ' reps') + ' · ' + time
+  if (metric === 'reps' && set.load) return set.load + ' ' + set.unit + ' · ' + time
+  return time
+}
+
+export function records(data: Journal, today: string, engine: Analytics | null = analytics) {
+  if (engine) {
+    try {
+      return visibleSeries(batchRecords(data, today, engine))
+    } catch (error) {
+      if (!(error instanceof WebAssembly.RuntimeError || error instanceof RangeError)) throw error
+    }
+  }
   const series = new Map<string, Series>()
   function add(set: PerformanceEntry, source: Log | Practice, interval?: number | 'sets') {
     const { move, reps, load, held, unit } = set
-    const time =
-      interval === 'sets' ? 'Strength sets' : interval ? interval + 's interval' : 'Skill practice'
     // Canonical tenths of a pound keep 5 kg and 11.0 lb together while separating 11.1 lb.
     const weight = load && (unit === 'kg' ? formatWeight(load, 'lb') : load)
-    function track(
-      metric: Series['metric'],
-      value: number,
-      condition: string | number,
-      context: string,
-    ) {
+    function track(metric: Series['metric'], value: number, condition: string | number) {
       const key = [move, interval ?? 'practice', metric, condition].join('/')
       const point: RecordPoint = { day: source.day, value, source }
       const current = series.get(key)
       if (!current) {
+        const context = recordContext(set, interval, metric)
         series.set(key, { key, move, metric, context, points: [point], best: point })
       } else {
         // Compare the best matching set of each workout, never two sets within one workout.
@@ -225,14 +246,18 @@ export function records(data: Pick<Data, 'history' | 'practice'>, today: string)
       }
     }
     if (isHold(move)) {
-      if (held && (!interval || interval === 'sets' || held <= interval)) track('seconds', held, 0, time)
+      if (held && (!interval || interval === 'sets' || held <= interval)) track('seconds', held, 0)
       return
     }
     if (!reps || (weighted(move) && !load)) return
-    track('reps', reps, weight ?? 'body', load ? load + ' ' + unit + ' · ' + time : time)
-    if (load && weight)
-      track('load', weight, reps, reps + (reps === 1 ? ' rep' : ' reps') + ' · ' + time)
+    track('reps', reps, weight ?? 'body')
+    if (load && weight) track('load', weight, reps)
   }
+  visitSamples(data, today, add)
+  return visibleSeries(Array.from(series.values()))
+}
+
+function visitSamples(data: Journal, today: string, add: Sample) {
   // Journal arrays are newest first. Preserve insertion order for multiple sets on one date.
   const chronological = <T extends { day: string }>(list: T[]) =>
     list
@@ -251,8 +276,63 @@ export function records(data: Pick<Data, 'history' | 'practice'>, today: string)
   for (const practice of chronological(data.practice ?? [])) {
     if (practice.day <= today) add(practice, practice)
   }
+}
+
+function batchRecords(data: Journal, today: string, engine: Analytics) {
+  const input: number[] = []
+  const sources: RecordPoint['source'][] = []
+  const sets: PerformanceEntry[] = []
+  let sourceId = 0
+  visitSamples(data, today, (set, source, interval) => {
+    if (source !== sources.at(-1)) sourceId++
+    const { id, recordFlags } = movement[set.move]
+    const pounds = !set.load ? -1 : set.unit === 'kg' ? formatWeight(set.load, 'lb') : set.load
+    input.push(
+      sourceId,
+      id,
+      interval === 'sets' ? -1 : (interval ?? 0),
+      set.reps ?? 0,
+      pounds,
+      set.held ?? 0,
+      recordFlags,
+    )
+    sources.push(source)
+    sets.push(set)
+  })
+  const result = engine('records', input)
+  const series: Series[] = []
+  for (let i = 0; i < result.length; i += 5) {
+    const row = result[i],
+      id = result[i + 1],
+      value = result[i + 3],
+      prior = result[i + 4]
+    const source = sources[row]
+    const point: RecordPoint = { day: source.day, value, source }
+    if (prior > 0) point.previous = prior
+    let current = series[id]
+    if (!current) {
+      const { move, reps } = sets[row]
+      const interval = input[row * 7 + 2]
+      const pounds = input[row * 7 + 4]
+      const metric = (['reps', 'seconds', 'load'] as const)[result[i + 2]]
+      // A later set replacing the very first point inherits its empty previous field.
+      const initial = metric === 'load' ? pounds : metric === 'reps' ? reps : sets[row].held
+      if (initial !== value) point.previous = undefined
+      const condition =
+        metric === 'seconds' ? 0 : metric === 'load' ? reps : pounds < 0 ? 'body' : pounds
+      const key = [move, interval < 0 ? 'sets' : interval || 'practice', metric, condition].join('/')
+      const context = recordContext(sets[row], interval < 0 ? 'sets' : interval, metric)
+      series[id] = current = { key, move, metric, context, points: [], best: point }
+    }
+    if (value > current.best.value) current.best = point
+    current.points.push(point)
+  }
+  return series
+}
+
+function visibleSeries(series: Series[]) {
   // Reps already show the weight. Show a second chart only for a comparable change in load.
-  return Array.from(series.values())
+  return series
     .filter((s) => s.metric !== 'load' || s.points.some((p) => p.value !== s.best.value))
     .sort((a, b) => b.points.at(-1)!.day.localeCompare(a.points.at(-1)!.day))
 }

@@ -7,7 +7,11 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build && node scripts/offline.mjs",
     "preview": "vite preview",
-    "test": "tsx --test tests/engine.test.ts tests/strength.test.ts tests/circuits.test.ts",
+    "build:wasm": "cargo build --locked --manifest-path rust/Cargo.toml --release --target wasm32-unknown-unknown && node -e \"require('node:fs').copyFileSync('rust/target/wasm32-unknown-unknown/release/tojimaker_analytics.wasm', 'src/analytics.wasm')\"",
+    "bench": "node scripts/benchmark.mjs",
+    "bench:planning": "node scripts/benchmark.mjs --planning",
+    "test:wasm": "node --import tsx --import ./tests/wasmSetup.mjs --test tests/engine.test.ts tests/strength.test.ts tests/circuits.test.ts",
+    "test": "tsx --test tests/engine.test.ts tests/strength.test.ts tests/circuits.test.ts tests/storage.test.ts tests/analytics.test.ts tests/planning.test.ts",
     "test:e2e": "playwright test"
   },
   "dependencies": {

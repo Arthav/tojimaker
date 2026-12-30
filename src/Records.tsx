@@ -1,5 +1,5 @@
 import { MediaImage } from './MediaImage'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { ChevronDown, ChevronRight, Trophy } from 'lucide-react'
 import { moves } from './catalog'
 import { pretty } from './dates'
@@ -7,6 +7,14 @@ import { eligible } from './experience'
 import { formatWeight, kg, type Log, type Unit } from './model'
 import { improvements, records, type Series } from './progression'
 import { Heading, SheetFrame, useApp } from './ui'
+
+function useRecords() {
+  const {
+    data: { history, practice },
+    today,
+  } = useApp()
+  return useMemo(() => records({ history, practice }, today), [history, practice, today])
+}
 
 function score(series: Series, value: number, unit: Unit) {
   if (series.metric === 'load') {
@@ -21,8 +29,8 @@ function score(series: Series, value: number, unit: Unit) {
 }
 
 export function NewRecords({ log }: { log: Log }) {
-  const { data, today, open } = useApp()
-  const wins = improvements(records(data, today), log)
+  const { data, open } = useApp()
+  const wins = improvements(useRecords(), log)
   return wins.map(({ series: s, point }) => (
     <button className="new-best" key={s.key} onClick={() => open({ kind: 'records', series: s.key })}>
       <Trophy />
@@ -54,8 +62,8 @@ function RecordRow({ series: s, select }: { series: Series; select: () => void }
   )
 }
 export function RecordPreview() {
-  const { data, today, open } = useApp()
-  const list = records(data, today)
+  const { open } = useApp()
+  const list = useRecords()
   const preview: Series[] = []
   for (const s of list) {
     if (!preview.some((r) => r.move === s.move)) preview.push(s)
@@ -191,7 +199,7 @@ export function RecordSheet({ series }: { series?: string }) {
   const { data, today, go } = useApp()
   const [selected, choose] = useState(series)
   const [month, setMonth] = useState(today.slice(0, 7))
-  const list = records(data, today)
+  const list = useRecords()
   const currentSet = list.find((s) => s.key === selected)
   const workouts = data.history.filter((l) => eligible(l, today))
   const practice =
